@@ -1,6 +1,6 @@
 # Mossword — Deepwood Guild
 
-A cozy, dark-green browser game about mining, woodcutting and foraging. No build step, no dependencies, no server code — just open the page and play.
+A cozy, dark-green **idle** browser game about six gathering trades, three combat styles, gear and potions. No build step, no dependencies, no server code — just open the page and play.
 
 **Play online:** https://cdtorresq-design.github.io/mossword/
 
@@ -8,36 +8,84 @@ Send that link to a friend. Progress is saved automatically in each player's bro
 
 ## How to play
 
+- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a random **3–10 second** interval — no clicking or holding required. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task and its countdown.
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
-- **Click and hold** the node (or hold the action button, or hold `Space`) to keep swinging. Release to stop.
-- Every strike damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
-- Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP.
-- **Every 5 levels** unlocks a new tier:
+- Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
+- Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
+- **Every 5 levels** unlocks a new tier for gathering skills, and the running task switches to the new tier automatically.
+- Open the **satchel** (bag icon) to sell gathered goods for gold, or the **pack** (backpack icon, or `#/inventory`) to manage equipment and potions.
+- Spend gold at the **Guild Smithy** inside any gathering skill view to temper your tool. Each temper level adds **+20% action XP** and **+1 bonus good per broken node** (max level 5).
+- The **?** button explains the controls and has a two-step **Reset progress** option. Press `Esc` to close any window. The mute toggle is in the top bar.
 
-| Level | Mining | Woodcutting | Foraging |
+### Gathering tiers
+
+| Level | Mining | Woodcutting | Foraging | Butcher | Hunting | Smithing |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Iron | Oak | Mossleaf | Capon | Rabbit | Copper |
+| 5 | Silver | Birch | Dewbloom | Pork | Pheasant | Bronze |
+| 10 | Gold | Willow | Glowcap | Mutton | Fox | Iron |
+| 15 | Mithril | Maple | Sagefern | Beef | Boar | Steel |
+| 20 | Adamantite | Yew | Moonpetal | Venison | Stag | Mithril |
+| 25 | Runite | Elderwood | Starbloom | Wyrmsteak | Owlbear | Runite |
+
+## Combat
+
+Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an exchange happens every 3–10 seconds until you stop or switch tasks.
+
+- **Three styles, each leveling on its own:**
+  - **Swords** — balanced damage and crits.
+  - **Daggers** — lower base damage, far higher crit chance and crit damage.
+  - **Staves** — heavy hits that siphon 15% of damage back as health.
+- **Combat rank** is your highest style level. New **quarry** unlocks by rank:
+
+| Rank | Quarry | HP | Damage |
 | --- | --- | --- | --- |
-| 1 | Iron | Oak | Mossleaf |
-| 5 | Silver | Birch | Dewbloom |
-| 10 | Gold | Willow | Glowcap |
-| 15 | Mithril | Maple | Sagefern |
-| 20 | Adamantite | Yew | Moonpetal |
-| 25 | Runite | Elderwood | Starbloom |
+| 1 | Moss Slime | 24 | 4 |
+| 5 | Thicket Boar | 60 | 7 |
+| 10 | Gloomfang Wolf | 125 | 12 |
+| 15 | Bog Troll | 240 | 18 |
+| 20 | Grave Knight | 430 | 27 |
+| 25 | Dusk Wyrm | 760 | 40 |
 
-- Open the **satchel** (bag icon) to sell goods for gold.
-- Spend gold at the **Guild Smithy** inside any skill view to temper your tool. Each temper level adds **+20% strike XP** and **+1 bonus good per broken node** (max level 5).
-- The **?** button explains controls and has a two-step **Reset progress** option.
-- Press `Esc` to close any window. The mute toggle is in the top bar.
+- Defeating a foe grants gold, style XP, a chance at **gear loot** and a chance at a **potion drop**. Lucky gear raises loot, gold and potion chances.
+- When a foe falls, another of the same kind steps in; the fight keeps going. Defeat knocks off 5% of your gold, refills your health and resets the fight — the task keeps running.
+- **Potion belt:** two potion slots (`potion1`, `potion2`) are drunk automatically as soon as you are at or below **50% health**, starting with slot I. You can also press **Sip a potion now** to drink one above that threshold.
+- Switch style or quarry at any time, even mid-fight.
+
+## Pack & equipment
+
+- **Equipment slots (14):** helmet, shoulder, chest, hands, belt, boots, **4 rings**, **2 trinkets**, and **2 potion belt slots**.
+- Gear comes in 6 tiers per slot type (Common → Mythic) and grants Attack, Defence, Health, Crit and/or Luck.
+- The pack holds up to **120 gear pieces**; loot found while full is salvaged straight into gold. Anything equipped can be sold from the pack, and spare gear sells for its gold value.
+- **Brewing:** every potion costs **2 herbs** of one kind from Foraging. Brewing adds the potion to your pack and fills an empty belt slot automatically.
+
+| Potion | Herbs | Heal |
+| --- | --- | --- |
+| Mossleaf Salve | 2 × Mossleaf | 25 |
+| Dewbloom Tonic | 2 × Dewbloom | 60 |
+| Glowcap Elixir | 2 × Glowcap | 130 |
+| Sagefern Draught | 2 × Sagefern | 270 |
+| Moonpetal Flask | 2 × Moonpetal | 560 |
+| Starbloom Cordial | 2 × Starbloom | 1,050 |
+
+## Offline progress
+
+- Close the tab or put your device to sleep and the guild keeps working. When you return, a **welcome-back report** sums up what your running task did: goods, XP, levels, unlocks, kills, gold, gear and potions used.
+- Offline progress is capped at **8 hours** (and 6,000 ticks). Leaving a tab in the background for more than 30 seconds applies the same catch-up when you come back, so a running task is never silently paused.
 
 ## Features
 
-- Three complete skills: **Mining**, **Woodcutting**, **Foraging** — each with six unlockable tiers, unique SVG art and its own scene.
-- Hand-drawn inline SVG nodes, cave/forest/glade backdrops, pickaxe hero illustration and favicon (no external images).
+- Six gathering skills — **Mining, Woodcutting, Foraging, Butcher, Hunting, Smithing** — each with six unlockable tiers, unique SVG nodes and scenes.
+- Dedicated **Combat** tab with three leveling styles, six quarry tiers, arena art, floating damage/heal/loot numbers and hit effects.
+- Full **inventory**: equipment slots, pack, gear swapping, selling, potion brewing and belt assignment.
+- Idle engine with random 3–10 second ticks, live task banner, countdown bars and offline reports.
+- Hand-drawn inline SVG artwork (nodes, foes, backdrops, icons, hero art, favicon) — no external images.
 - Dark-green guild theme, responsive layouts for desktop, tablet and mobile.
 - Synthesized WebAudio sound effects (no audio files), with mute.
-- Toasts, unlock celebration windows, floating strike numbers, shard bursts, reduced-motion support.
-- Accessible buttons/labels, keyboard controls, focus-trapped modals and live regions.
+- Toasts, unlock celebration windows, level-up bursts, reduced-motion support.
+- Accessible buttons/labels, focus-trapped modals, live regions and keyboard support.
 - Shareable link previews via Open Graph/Twitter meta tags and `og-image.png`.
-- Automatic saves (`mossword-save-v1` key) with validation and recovery from corrupt saves.
+- Automatic saves (`mossword-save-v1` key) with v1 → v2 migration, validation and recovery from corrupt saves.
 
 ## Run locally
 
@@ -66,12 +114,21 @@ https://cdtorresq-design.github.io/mossword/
 
 ## Files
 
-- `index.html` — shell, top bar (camp, pickaxe/Mining, timber, herbs, gold, satchel, sound, help), meta tags.
-- `styles.css` — theme, components, animations, responsive rules.
-- `data.js` — game rules, skill/tier definitions, save loading/sanitising, SVG icons and artwork.
-- `game.js` — view rendering, interaction, hold-to-repeat, XP/levels, modal system, selling, upgrades, audio and persistence.
+- `index.html` — shell, top bar (camp brand, Mining pickaxe, Timber, Herbs, Butcher, Hunting, Smithing, Combat, gold, pack, satchel, sound, help), meta tags and script load order.
+- `styles.css` — theme, components, arena, pack, offline report, animations, responsive rules.
+- `data.js` — shared rules, base skill definitions (Mining, Woodcutting, Foraging), save key, icons and art helpers.
+- `content-skills.js` — complete definitions for the six gathering trades.
+- `content-items.js` — gear tiers, potions, combat styles and quarry.
+- `content-state.js` — v2 save state, v1 migration and sanitising, idle timing config, gear/combat stat helpers.
+- `content-icons.js`, `content-nodes.js`, `content-scenes.js`, `content-foes.js` — extra SVG icons, nodes, backdrops and foes.
+- `game-core.js` — idle tick engine, XP, loot, potions, offline progress, persistence, audio and toasts.
+- `game-views.js`, `game-views2.js` — view rendering for camp, skills, combat, pack, modals and reports.
+- `game-ui.js` — hash routing, event handling, live timers, modal framework and the `window.MosswordGame` debug/automation surface.
 - `favicon.svg`, `og-image.png` — browser icon and social preview image.
 
 ## Tuning
 
-Most numbers live at the top of `data.js`: `xpToNext(level)`, `TOOL_COSTS`, `TOOL_XP_BONUS`, `HOLD_MS`, `CRIT_CHANCE`, and the per-tier `req`, `xp`, `hp`, `bonus`, and `value` fields. Unlock levels are the `req` values on each tier.
+- Idle timings live in `content-state.js` (`IDLE`: `minMs`, `maxMs`, `offlineCapMs`, `combatHealThreshold`); tick safety limits (`MAX_OFFLINE_TICKS`) live in `game-core.js`.
+- Gathering tiers, XP, node HP and values live in `content-skills.js`; gear stats, potions, combat styles and quarry live in `content-items.js`.
+- Shared numbers live at the top of `data.js`: `xpToNext(level)`, `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
+- Every unlock level is the `req` value on its tier entry.

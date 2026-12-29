@@ -1,0 +1,1123 @@
+/* ============================================================
+   MOSSWORD — interface controller, inventory actions & modals
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const M = window.Mossword;
+  const App = window.MosswordApp;
+  const C = App.core;
+  const V = App.views;
+
+  const {
+    SKILLS, SKILL_ORDER, STYLES, STYLE_ORDER, FOES, FOE_BY_ID, ITEMS, POTIONS, POTION_ORDER,
+    GEAR_SLOTS, EQUIP_SLOTS, SLOT_TYPE, SLOT_LABEL, icon, fmt, MAX_LEVEL
+  } = M;
+  const { $, $$, esc, later, clearFxTimers, clamp, rand, pick, sfx, saveNow, showToast } = C;
+  const syncChrome = V.syncChrome;
+
+  let hiddenAt = 0;
+  const pendingUnlocks = [];
+
+  /* ------------------------------------------------------------
+     Routing
+     ------------------------------------------------------------ */
+
+  function parseHash() {
+    const raw = (location.hash || '').replace(/^#\/?/, '').toLowerCase();
+    if (SKILLS[raw] || raw === 'camp' || raw === 'combat' || raw === 'inventory') return raw;
+    return 'camp';
+  }
+
+  function viewTitle(route) {
+    if (route === 'camp') return 'Mossword — Deepwood Guild';
+    if (route === 'combat') return 'Combat — Mossword';
+    if (route === 'inventory') return 'Pack & Equipment — Mossword';
+    return `${SKILLS[route].name} — Mossword`;
+  }
+
+  function renderRoute(opts) {
+    const o = opts || {};
+    const route = C.route;
+    let html;
+    if (route === 'camp') html = V.campView();
+    else if (route === 'combat') html = V.combatView();
+    else if (route === 'inventory') html = V.inventoryView();
+    else html = V.skillView(route);
+    C.els.view.innerHTML = html;
+    C.els.view.classList.remove('view-enter');
+    if (o.animate !== false) {
+      void C.els.view.offsetWidth;
+      C.els.view.classList.add('view-enter');
+    }
+    document.title = viewTitle(route);
+    syncChrome();
+    updateClocks();
+  }
+
+  function renderPreservingScroll() {
+    const y = window.scrollY;
+    renderRoute({ animate: false });
+    window.scrollTo(0, y);
+  }
+
+  function handleAfterNav(opts) {
+    if (opts && opts.scroll === 'skills') {
+      const target = $('#skills');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (opts && opts.top) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function navigate(view, opts) {
+    if (!SKILLS[view] && view !== 'camp' && view !== 'combat' && view !== 'inventory') view = 'camp';
+    if (parseHash() === view) {
+      if (C.route !== view) { C.setRoute(view); renderRoute(); }
+      handleAfterNav(opts);
+      return;
+    }
+    location.hash = `#/${view}`;
+  }
+
+  function onRouteChange() {
+    closeModal(true);
+    const next = parseHash();
+    C.setRoute(next);
+    window.scrollTo(0, 0);
+    renderRoute();
+  }
+
+  /* ------------------------------------------------------------
+     Visual effects & live DOM sync
+     ------------------------------------------------------------ */
+
+  function spawnPopup(text, cls, opts) {
+    const layer = $('#popup-layer');
+    if (!layer) return;
+    const o = opts || {};
+    const el = document.createElement('span');
+    el.className = `popup ${cls || ''}`.trim();
+    el.textContent = text;
+    el.style.left = `calc(50% + ${o.x ?? rand(-55, 55)}px)`;
+    el.style.top = `calc(46% + ${o.y ?? rand(-16, 26)}px)`;
+    el.style.setProperty('--dx', `${o.dx ?? rand(-22, 22)}px`);
+    if (o.color) el.style.color = o.color;
+    layer.appendChild(el);
+    later(() => el.remove(), 1100);
+  }
+
+  function spawnShards(palette) {
+    const layer = $('#popup-layer');
+    if (!layer) return;
+    const colors = [palette.gem, palette.gemLight || palette.gem, palette.base, palette.light || palette.base, palette.glow || palette.gem].filter(Boolean);
+    for (let i = 0; i < 11; i++) {
+      const el = document.createElement('i');
+      el.className = 'shard';
+      const size = rand(6, 13);
+      const angle = rand(-Math.PI * 0.95, -Math.PI * 0.05) + (i % 2 === 0 ? 0.45 : -0.45);
+      const dist = rand(70, 155);
+      el.style.width = `${size}px`;
+      el.style.height = `${size * rand(0.65, 1.2)}px`;
+      el.style.left = `calc(50% + ${rand(-22, 22)}px)`;
+      el.style.top = `calc(46% + ${rand(-18, 18)}px)`;
+      el.style.background = pick(colors);
+      el.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+      el.style.setProperty('--ty', `${Math.sin(angle) * dist + 55}px`);
+      el.style.setProperty('--rot', `${rand(-260, 260)}deg`);
+      layer.appendChild(el);
+      later(() => el.remove(), 800);
+    }
+    const ring = document.createElement('span');
+    ring.className = 'ring';
+    ring.style.borderColor = palette.glow || palette.gem;
+    layer.appendChild(ring);
+    later(() => ring.remove(), 650);
+  }
+
+  function updateNodeHpUi(tier, shownHp) {
+    const pct = clamp((shownHp / tier.hp) * 100, 0, 100);
+    const fill = $('#node-hp-fill');
+    const text = $('#node-hp-text');
+    const bar = $('#node-hp-bar');
+    if (fill) {
+      fill.style.width = `${pct}%`;
+      fill.classList.toggle('is-low', shownHp > 0 && pct <= 35);
+    }
+    if (text) text.textContent = `${Math.max(0, shownHp)} / ${tier.hp}`;
+    if (bar) bar.setAttribute('aria-valuenow', String(Math.max(0, shownHp)));
+  }
+
+  function syncNodeHudCurrent() {
+    const skillId = C.route;
+    if (!SKILLS[skillId]) return;
+    const s = C.state.skills[skillId];
+    const tier = M.tierById(skillId, s.selected);
+    if (!tier) return;
+    updateNodeHpUi(tier, C.ensureNodeHp(skillId, tier));
+  }
+
+  function syncGatherStatsUi(skillId) {
+    if (C.route !== skillId || !SKILLS[skillId]) return;
+    const def = SKILLS[skillId];
+    const s = C.state.skills[skillId];
+    const pct = C.xpPct(s);
+    const need = M.xpToNext(s.level);
+    const fill = $('#xp-fill');
+    const bar = $('#xp-bar');
+    const text = $('#xp-text');
+    const lvl = $('#skill-level-num');
+    if (lvl) lvl.textContent = String(s.level);
+    if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(s.level >= MAX_LEVEL ? 1 : s.xp));
+      bar.setAttribute('aria-valuemax', String(need || 1));
+    }
+    if (text) text.textContent = s.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(s.xp)} / ${fmt(need)} XP`;
+
+    const info = C.unlockProgress(def, s);
+    const nf = $('#next-unlock-fill');
+    const np = $('#next-unlock-pct');
+    if (nf && info.next) nf.style.width = `${info.pct}%`;
+    if (np && info.next) np.textContent = `${info.pct}%`;
+
+    Object.keys(s.resources).forEach((tierId) => {
+      const qty = s.resources[tierId] || 0;
+      $$(`[data-owned="${tierId}"]`).forEach((el) => { el.textContent = fmt(qty); });
+    });
+  }
+
+  function syncCombatLive() {
+    if (C.route !== 'combat') return;
+    const state = C.state;
+    const c = state.combat;
+    const stats = M.combatStats(state);
+    const foe = FOE_BY_ID[c.foe] || FOES[0];
+    const hp = clamp(Math.round(c.hp), 1, stats.maxHp);
+    const hpPct = clamp((hp / stats.maxHp) * 100, 0, 100);
+    const ehp = clamp(Math.round(c.enemyHp), 1, foe.hp);
+    const ehpPct = clamp((ehp / foe.hp) * 100, 0, 100);
+    const pFill = $('#player-hp-fill');
+    const pText = $('#player-hp-text');
+    const pBar = $('#player-hp-bar');
+    if (pFill) { pFill.style.width = `${hpPct.toFixed(1)}%`; pFill.classList.toggle('is-low', hpPct <= 35); }
+    if (pText) pText.textContent = `${fmt(hp)} / ${fmt(stats.maxHp)} HP`;
+    if (pBar) { pBar.setAttribute('aria-valuenow', String(hp)); pBar.setAttribute('aria-valuemax', String(stats.maxHp)); }
+    const eFill = $('#enemy-hp-fill');
+    const eText = $('#enemy-hp-text');
+    const eBar = $('#enemy-hp-bar');
+    if (eFill) eFill.style.width = `${ehpPct.toFixed(1)}%`;
+    if (eText) eText.textContent = `${fmt(ehp)} / ${fmt(foe.hp)}`;
+    if (eBar) eBar.setAttribute('aria-valuenow', String(ehp));
+
+    const styleId = stats.styleId;
+    const skill = c.skills[styleId];
+    const need = M.xpToNext(skill.level);
+    const xpFill = $('#combat-xp-fill');
+    const xpText = $('#combat-xp-text');
+    const xpBar = $('#combat-xp-bar');
+    const xpLvl = $('#combat-style-level');
+    if (xpFill) xpFill.style.width = `${C.xpPct(skill).toFixed(1)}%`;
+    if (xpText) xpText.textContent = skill.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(skill.xp)} / ${fmt(need)} XP`;
+    if (xpBar) { xpBar.setAttribute('aria-valuenow', String(skill.level >= MAX_LEVEL ? 1 : skill.xp)); xpBar.setAttribute('aria-valuemax', String(need || 1)); }
+    if (xpLvl) xpLvl.textContent = String(skill.level);
+
+    ['potion1', 'potion2'].forEach((slotId, i) => {
+      const id = state.inventory.equipped[slotId];
+      const count = id && POTIONS[id] ? (state.inventory.potions[id] || 0) : 0;
+      const el = $(`#belt-mini-${i + 1}`);
+      if (el) el.textContent = count > 0 ? String(count) : '–';
+      const parent = el ? el.parentElement : null;
+      if (parent) parent.title = id && POTIONS[id] ? `${POTIONS[id].name} ×${count}` : `Potion ${i === 0 ? 'I' : 'II'} empty`;
+    });
+  }
+
+  function playGatherFx(r) {
+    const node = $('#node-btn');
+    if (!node) return;
+    const def = SKILLS[r.skillId];
+    const index = def.tiers.indexOf(r.tier);
+    const palette = M.tierPalette(r.skillId, Math.max(0, index));
+    if (r.broke) {
+      node.classList.remove('is-hit', 'is-break', 'is-respawn');
+      void node.offsetWidth;
+      node.classList.add('is-break');
+      spawnShards(palette);
+      later(() => {
+        if (!node.isConnected || node.dataset.tier !== r.tierId) return;
+        node.classList.remove('is-break');
+        node.classList.add('is-respawn');
+        syncNodeHudCurrent();
+        later(() => node.classList.remove('is-respawn'), 380);
+      }, 250);
+    } else {
+      node.classList.remove('is-hit', 'is-break', 'is-respawn');
+      void node.offsetWidth;
+      node.classList.add('is-hit');
+      if (r.isCrit) spawnShards(palette);
+      later(() => node.classList.remove('is-hit'), 200);
+    }
+  }
+
+  function playCombatFx(r) {
+    const style = STYLES[r.styleId] || STYLES.swords;
+    const palette = { gem: style.accent, gemLight: '#ffffff', base: style.accent, light: style.accent, glow: style.accent };
+    const foeEl = $('#foe-art');
+    if (foeEl) {
+      foeEl.classList.remove('is-hit', 'is-crit-hit', 'is-defeated', 'is-respawn');
+      void foeEl.offsetWidth;
+      if (r.enemyDefeated) {
+        foeEl.classList.add('is-defeated');
+        spawnShards(palette);
+        later(() => {
+          if (!foeEl.isConnected) return;
+          foeEl.classList.remove('is-defeated');
+          foeEl.classList.add('is-respawn');
+          later(() => foeEl.classList.remove('is-respawn'), 360);
+        }, 300);
+      } else {
+        foeEl.classList.add('is-hit');
+        if (r.crit) { foeEl.classList.add('is-crit-hit'); spawnShards(palette); }
+        later(() => foeEl.classList.remove('is-hit', 'is-crit-hit'), 260);
+      }
+    }
+    const player = $('#player-hud');
+    if (player && (r.enemyHit > 0 || r.defeated)) {
+      player.classList.remove('is-hit', 'is-defeated');
+      void player.offsetWidth;
+      player.classList.add(r.defeated ? 'is-defeated' : 'is-hit');
+      later(() => player.classList.remove('is-hit', 'is-defeated'), 320);
+    }
+  }
+
+  function spawnGatherPopups(r) {
+    if (r.isCrit) spawnPopup(`Critical! +${r.yieldBase} ${r.tierName}`, 'is-crit', { x: rand(-8, 8), y: -34, dx: rand(-10, 10) });
+    else spawnPopup(`+${r.yieldBase} ${r.tierName}`, '', { x: rand(-45, 45), y: rand(-8, 20) });
+    spawnPopup(`+${r.xpGain} XP`, 'is-xp', { x: rand(-58, 58), y: rand(8, 36), dx: rand(-14, 14) });
+    if (r.broke) {
+      spawnPopup(`+${r.bonus} bonus ${r.tierName}`, 'is-bonus', { x: rand(-35, 35), y: rand(18, 38), dx: rand(-16, 16) });
+      spawnPopup(`Node broken! +${r.bonusXp} XP`, 'is-bonus', { x: rand(-20, 20), y: 48, dx: rand(-8, 8) });
+    }
+  }
+
+  function spawnCombatPopups(r) {
+    if (r.potionUsed) spawnPopup(`+${r.potionUsed.heal} HP potion`, 'is-heal', { x: rand(-10, 10), y: 112, dx: rand(-8, 8) });
+    if (r.lifesteal > 0) spawnPopup(`+${r.lifesteal} HP siphon`, 'is-heal', { x: rand(-30, 30), y: 68, dx: rand(-8, 8) });
+    if (r.crit) spawnPopup(`Critical! −${r.dmg}`, 'is-crit', { x: rand(-10, 10), y: -64, dx: rand(-12, 12) });
+    else spawnPopup(`−${r.dmg}`, 'is-dmg', { x: rand(-44, 44), y: rand(-58, -36), dx: rand(-14, 14) });
+    if (r.enemyDefeated) {
+      spawnPopup(`Defeated! +${fmt(r.goldGain)}g · +${fmt(r.xpGain)} XP`, 'is-kill', { x: 0, y: -96, dx: rand(-10, 10) });
+      if (r.gearDrop) spawnPopup(`${r.gearDrop.salvaged ? 'Pack full — sold' : 'Found'} ${r.gearDrop.name}${r.gearDrop.salvaged ? ` +${r.gearDrop.value}g` : ''}`, 'is-loot', { x: rand(-20, 20), y: 10, dx: rand(-8, 8) });
+      if (r.potionDrop) spawnPopup(`Found ${r.potionDrop.name}`, 'is-potion', { x: rand(-30, 30), y: 36, dx: rand(-8, 8) });
+    }
+    if (r.enemyHit > 0) spawnPopup(`−${r.enemyHit} HP`, 'is-hurt', { x: rand(-20, 20), y: 148, dx: rand(-8, 8) });
+    if (r.defeated) spawnPopup(`Defeated! −${fmt(r.goldLost)} gold`, 'is-hurt', { x: 0, y: 30, dx: 0 });
+  }
+
+  /* ------------------------------------------------------------
+     Live tick handling
+     ------------------------------------------------------------ */
+
+  function queueUnlock(skillId, tierId, level) {
+    const key = `${skillId}:${tierId}`;
+    if (pendingUnlocks.some((u) => u.key === key)) return;
+    pendingUnlocks.push({ key, skillId, tierId, level });
+  }
+
+  function queueUnlocksFromResults(results) {
+    results.forEach((r) => {
+      if (r.kind === 'gather' && r.unlocked && r.unlocked.length) {
+        r.unlocked.forEach((t) => queueUnlock(r.skillId, t.id, t.req));
+      }
+    });
+  }
+
+  function queueUnlocksFromOffline(summary) {
+    if (!summary) return;
+    Object.keys(summary.gather).forEach((skillId) => {
+      summary.gather[skillId].unlocks.forEach((u) => queueUnlock(skillId, u.tierId, u.level));
+    });
+  }
+
+  function newFoeAtLevel(level) {
+    return FOES.find((f) => f.req === level) || null;
+  }
+
+  function summarizeCatchUp(results) {
+    let xp = 0, items = 0, gold = 0, kills = 0, breaks = 0;
+    results.forEach((r) => {
+      if (r.kind === 'gather') {
+        xp += r.xpGain + r.bonusXp; items += r.totalItems; if (r.broke) breaks += 1;
+      } else {
+        xp += r.xpGain; gold += r.goldGain; kills += r.kills;
+      }
+    });
+    const parts = [`+${fmt(xp)} XP`];
+    if (items > 0) parts.push(`+${fmt(items)} goods`);
+    if (breaks > 0) parts.push(`${breaks} node${breaks === 1 ? '' : 's'} broken`);
+    if (kills > 0) parts.push(`${kills} foe${kills === 1 ? '' : 's'} defeated`);
+    if (gold > 0) parts.push(`+${fmt(gold)} gold`);
+    return parts.join(' · ');
+  }
+
+  function handleLiveTicks(results) {
+    if (!results || !results.length) return;
+    const state = C.state;
+    queueUnlocksFromResults(results);
+
+    if (results.length > 1) {
+      const structural = results.some((r) => r.leveled || (r.unlocked && r.unlocked.length) || needsRerender(r));
+      const goldGain = results.reduce((s, r) => s + (r.goldGain || 0), 0);
+      if (structural) renderPreservingScroll(); else syncLiveFromState(results[results.length - 1]);
+      syncChrome(goldGain > 0);
+      if (!runtimeModalQuiet()) showToast('hourglass', `Caught up on ${results.length} idle actions`, summarizeCatchUp(results));
+      flushUnlocks();
+      return;
+    }
+
+    const r = results[0];
+    const modalQuiet = runtimeModalQuiet();
+    const unlockedTier = r.kind === 'gather' && r.unlocked && r.unlocked.length > 0;
+    const structural = r.leveled || unlockedTier || needsRerender(r);
+
+    if (structural) renderPreservingScroll();
+
+    // Sound + visual feedback (skipped quietly behind an open modal)
+    if (!modalQuiet) {
+      if (r.kind === 'gather') {
+        if (r.broke) sfx('break'); else if (r.isCrit) sfx('crit'); else sfx('hit');
+        spawnGatherPopups(r);
+        if (!unlockedTier) playGatherFx(r);
+      } else {
+        if (r.defeated) sfx('error');
+        else if (r.enemyDefeated) sfx('break');
+        else if (r.crit) sfx('crit');
+        else sfx('hit');
+        if (r.potionUsed) sfx('potion');
+        spawnCombatPopups(r);
+        playCombatFx(r);
+      }
+    }
+
+    syncLiveFromState(r, unlockedTier);
+
+    // Toasts for notable outcomes
+    if (r.kind === 'gather') {
+      if (r.leveled && !unlockedTier) {
+        const def = SKILLS[r.skillId];
+        const next = C.nextTierFor(r.skillId, r.levelAfter);
+        showToast('bolt', `Level ${r.levelAfter}!`, `${def.name} reached level ${r.levelAfter}. ${next ? `${next.name} unlocks at level ${next.req}.` : 'Every tier is already unlocked.'}`);
+        sfx('level');
+      }
+    } else {
+      if (r.leveled) {
+        const newFoe = newFoeAtLevel(r.styleLevel);
+        showToast('bolt', `${r.styleName} level ${r.styleLevel}!`, `${r.styleName} is now level ${r.styleLevel}.${newFoe ? ` New quarry available: ${newFoe.name}.` : ' Keep training to unlock tougher quarry.'}`);
+        sfx('level');
+      }
+      if (r.defeated) {
+        showToast('skull', 'Defeated — but not done', `You were overcome by ${r.foeName}${r.goldLost > 0 ? ` and lost ${fmt(r.goldLost)} gold` : ''}. You wake at full health to fight again.`);
+      }
+      if (r.gearDrop) {
+        showToast('pack', 'Gear found', `${r.gearDrop.name} (${r.gearDrop.rarity}) ${r.gearDrop.salvaged ? `could not fit in your pack and sold for ${r.gearDrop.value} gold.` : 'was added to your pack.'}`);
+      }
+      if (r.potionDrop) {
+        showToast('potion', 'Potion found', `${r.potionDrop.name} was added to your pack.`);
+      }
+      syncChrome(!!(r.goldGain || (r.gearDrop && r.gearDrop.salvaged)));
+    }
+
+    flushUnlocks();
+  }
+
+  function runtimeModalQuiet() { return C.runtime.modalOpen; }
+
+  function needsRerender(r) {
+    // The camp overview shows live task, haul, XP and purse values, so refresh it on every tick.
+    if (C.route === 'camp') return true;
+    if (C.route === 'inventory') {
+      return r.kind === 'combat' && !!(r.gearDrop || r.potionDrop || r.potionUsed || r.defeated);
+    }
+    return false;
+  }
+
+  function syncLiveFromState(r, afterUnlock) {
+    const route = C.route;
+    if (r && r.kind === 'gather') {
+      if (route === r.skillId) {
+        syncGatherStatsUi(r.skillId);
+        if (!afterUnlock) {
+          const s = C.state.skills[r.skillId];
+          const tier = M.tierById(r.skillId, r.tierId) || C.bestUnlocked(r.skillId, s.level);
+          if (tier) updateNodeHpUi(tier, r.broke ? 0 : C.ensureNodeHp(r.skillId, tier));
+        } else {
+          syncNodeHudCurrent();
+        }
+      }
+      return;
+    }
+    if (route === 'combat') {
+      // Re-rendering already refreshed everything; otherwise update the live HUD.
+      if (!afterUnlock) syncCombatLive();
+    } else if (route === 'camp' || route === 'inventory') {
+      // Structural changes already re-rendered; gold is synced by the caller.
+      if (!r) updateClocks();
+    }
+  }
+
+  /* ------------------------------------------------------------
+     Idle clock
+     ------------------------------------------------------------ */
+
+  function updateClocks(now) {
+    now = now || Date.now();
+    const act = C.state.action;
+    const texts = $$('[data-clock="text"]');
+    const bars = $$('[data-clock="bar"]');
+    if (!act || !act.nextAt) {
+      texts.forEach((el) => { el.textContent = 'Not running'; });
+      bars.forEach((el) => { el.style.width = '0%'; });
+      return;
+    }
+    const total = Math.max(1, act.intervalMs || 1);
+    const remaining = clamp(act.nextAt - now, 0, total);
+    const secs = (remaining / 1000).toFixed(1);
+    const pct = clamp(((total - remaining) / total) * 100, 0, 100);
+    texts.forEach((el) => { el.textContent = `${secs}s`; });
+    bars.forEach((el) => { el.style.width = `${pct.toFixed(1)}%`; });
+  }
+
+  function processAndHandle() {
+    const results = C.processDue();
+    if (results && results.length) handleLiveTicks(results);
+    updateClocks();
+  }
+
+  /* ------------------------------------------------------------
+     Modal framework
+     ------------------------------------------------------------ */
+
+  function modalShell(inner, opts) {
+    const o = opts || {};
+    return `<div class="modal ${o.className || ''}" role="dialog" aria-modal="true" aria-labelledby="${o.labelledBy || 'modal-title'}" ${o.noAnim ? 'style="animation:none"' : ''}>
+      ${inner}
+    </div>`;
+  }
+
+  function showModal(html, opts) {
+    const o = opts || {};
+    const runtime = C.runtime;
+    runtime.modalOpen = true;
+    runtime.modalDismissible = o.dismissible !== false;
+    runtime.modalKind = o.kind || null;
+    runtime.modalReturnFocus = o.returnFocus || null;
+    C.els.modalRoot.hidden = false;
+    C.els.modalRoot.innerHTML = html;
+    later(() => {
+      if (!runtime.modalOpen) return;
+      const modal = $('.modal', C.els.modalRoot);
+      const target = (modal && ($('[data-autofocus]', modal) || $('button:not([disabled])', modal))) || null;
+      if (target) { try { target.focus({ preventScroll: true }); } catch (err) { /* noop */ } }
+    }, 35);
+  }
+
+  function closeModal(silent) {
+    const runtime = C.runtime;
+    if (!runtime.modalOpen) return;
+    const returnSel = runtime.modalReturnFocus;
+    const wasOffline = runtime.modalKind === 'offline';
+    runtime.modalOpen = false;
+    runtime.modalKind = null;
+    runtime.modalDismissible = true;
+    runtime.modalReturnFocus = null;
+    C.els.modalRoot.hidden = true;
+    C.els.modalRoot.innerHTML = '';
+    if (wasOffline) runtime.offlineReportOpen = false;
+    if (silent) return;
+    let target = returnSel ? $(returnSel) : null;
+    if (!target && SKILLS[C.route]) target = $('#toggle-action-btn');
+    if (target) { try { target.focus({ preventScroll: true }); } catch (err) { /* noop */ } }
+    later(flushUnlocks, 180);
+  }
+
+  function flushUnlocks() {
+    const runtime = C.runtime;
+    if (runtime.modalOpen || !pendingUnlocks.length) return;
+    const next = pendingUnlocks.shift();
+    const tier = M.tierById(next.skillId, next.tierId);
+    const def = SKILLS[next.skillId];
+    if (!tier || !def) { flushUnlocks(); return; }
+    const html = modalShell(V.unlockModalHtml(next.skillId, tier, next.level), {
+      className: 'is-unlock', labelledBy: 'modal-title'
+    });
+    showModal(html, { kind: 'unlock', returnFocus: SKILLS[next.skillId] ? '#toggle-action-btn' : '#view' });
+  }
+
+  function openOfflineModal(summary) {
+    const runtime = C.runtime;
+    runtime.offlineReportOpen = true;
+    showModal(modalShell(V.offlineModalHtml(summary), { className: 'is-wide', labelledBy: 'modal-title' }), {
+      kind: 'offline', returnFocus: '#view'
+    });
+  }
+
+  /* ------------------------------------------------------------
+     Gathering actions
+     ------------------------------------------------------------ */
+
+  function selectTier(tierId) {
+    const skillId = C.route;
+    const state = C.state;
+    const def = SKILLS[skillId];
+    if (!def) return;
+    const s = state.skills[skillId];
+    const tier = M.tierById(skillId, tierId);
+    if (!tier) return;
+    if (tier.req > s.level) {
+      sfx('error');
+      const card = $(`.tier-card[data-tier="${tierId}"]`);
+      if (card) {
+        card.classList.remove('is-denied');
+        void card.offsetWidth;
+        card.classList.add('is-denied');
+        later(() => card.classList.remove('is-denied'), 460);
+      }
+      showToast('lock', `${tier.name} is still locked`, `Reach ${def.name} level ${tier.req} to unlock ${tier.name}. You are level ${s.level}.`);
+      return;
+    }
+    if (s.selected === tier.id) return;
+    s.selected = tier.id;
+    C.ensureNodeHp(skillId, tier);
+    const act = state.action;
+    if (act && act.type === 'gather' && act.skillId === skillId) {
+      C.beginAction({ type: 'gather', skillId, tierId: tier.id });
+    } else {
+      saveNow();
+    }
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function toggleGather(skillId, tierId) {
+    const state = C.state;
+    const def = SKILLS[skillId];
+    if (!def) return;
+    const s = state.skills[skillId];
+    let tier = M.tierById(skillId, tierId);
+    if (!tier || tier.req > s.level) tier = C.bestUnlocked(skillId, s.level);
+    const act = state.action;
+    if (act && act.type === 'gather' && act.skillId === skillId && act.tierId === tier.id) {
+      C.stopAction();
+      sfx('select');
+      renderPreservingScroll();
+      return;
+    }
+    s.selected = tier.id;
+    C.ensureNodeHp(skillId, tier);
+    C.beginAction({ type: 'gather', skillId, tierId: tier.id });
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function stopTask() {
+    if (!C.state.action) return;
+    C.stopAction();
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function upgradeTool() {
+    const state = C.state;
+    const def = SKILLS[C.route];
+    if (!def) return;
+    const s = state.skills[C.route];
+    const cost = M.toolCost(s.tool);
+    if (cost == null) return;
+    if (state.gold < cost) {
+      sfx('error');
+      showToast('coin', 'Not enough gold', `${def.toolName} tempering costs ${fmt(cost)} gold. Sell some goods from your satchel first.`);
+      return;
+    }
+    state.gold -= cost;
+    s.tool += 1;
+    saveNow();
+    sfx('upgrade');
+    showToast('hammer', `${def.toolName} tempered`, `Temper level ${s.tool}: +${Math.round(s.tool * M.TOOL_XP_BONUS * 100)}% action XP and +${s.tool} bonus ${def.collectionOne}${s.tool === 1 ? '' : 's'} per broken node.`);
+    renderPreservingScroll();
+    syncChrome(true);
+    const btn = $('[data-action="upgrade-tool"]');
+    if (btn) btn.focus({ preventScroll: true });
+  }
+
+  /* ------------------------------------------------------------
+     Combat actions
+     ------------------------------------------------------------ */
+
+  function toggleCombat() {
+    const state = C.state;
+    const c = state.combat;
+    const stats = M.combatStats(state);
+    const foe = FOE_BY_ID[c.foe] || FOES[0];
+    const styleId = STYLES[c.style] ? c.style : 'swords';
+    const act = state.action;
+    if (act && act.type === 'combat' && act.style === styleId && act.foeId === foe.id) {
+      C.stopAction();
+      sfx('select');
+      renderPreservingScroll();
+      return;
+    }
+    if (!Number.isFinite(c.hp) || c.hp <= 0) c.hp = stats.maxHp;
+    c.hp = clamp(Math.round(c.hp), 1, stats.maxHp);
+    if (!Number.isFinite(c.enemyHp) || c.enemyHp <= 0 || c.enemyHp > foe.hp) c.enemyHp = foe.hp;
+    C.beginAction({ type: 'combat', style: styleId, foeId: foe.id });
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function selectStyle(styleId) {
+    const state = C.state;
+    const c = state.combat;
+    if (!STYLES[styleId] || c.style === styleId) return;
+    const oldStats = M.combatStats(state);
+    c.style = styleId;
+    const newStats = M.combatStats(state);
+    if (newStats.maxHp > oldStats.maxHp && c.hp > 0) c.hp += newStats.maxHp - oldStats.maxHp;
+    c.hp = clamp(Math.round(c.hp) || 1, 1, newStats.maxHp);
+    const act = state.action;
+    if (act && act.type === 'combat') {
+      C.beginAction({ type: 'combat', style: styleId, foeId: c.foe });
+    } else {
+      saveNow();
+    }
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function selectFoe(foeId) {
+    const state = C.state;
+    const c = state.combat;
+    const foe = FOE_BY_ID[foeId];
+    if (!foe) return;
+    const rank = M.combatRank(state);
+    if (foe.req > rank) {
+      sfx('error');
+      const card = $(`.foe-card[data-foe="${foeId}"]`);
+      if (card) {
+        card.classList.remove('is-denied');
+        void card.offsetWidth;
+        card.classList.add('is-denied');
+        later(() => card.classList.remove('is-denied'), 460);
+      }
+      showToast('lock', `${foe.name} is out of reach`, `Reach combat rank ${foe.req} with any style to unlock ${foe.name}. Your rank is ${rank}.`);
+      return;
+    }
+    if (c.foe === foe.id) return;
+    c.foe = foe.id;
+    c.enemyHp = foe.hp;
+    const act = state.action;
+    if (act && act.type === 'combat') {
+      C.beginAction({ type: 'combat', style: STYLES[c.style] ? c.style : 'swords', foeId: foe.id });
+    } else {
+      saveNow();
+    }
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function sipPotion() {
+    const potion = C.autoDrinkPotion(true);
+    if (!potion) {
+      sfx('error');
+      showToast('potion', 'No potion to drink', 'You are either at full health or have no potion assigned to your belt slots. Brew and assign potions in your Pack.');
+      return;
+    }
+    saveNow();
+    sfx('potion');
+    showToast('potion', 'Potion drunk', `${potion.name} restored ${fmt(potion.heal)} HP. ${potion.remaining > 0 ? `${potion.remaining} left.` : 'That was the last one in that slot.'}`);
+    renderPreservingScroll();
+  }
+
+  /* ------------------------------------------------------------
+     Inventory & equipment actions
+     ------------------------------------------------------------ */
+
+  function reconcileCombatHp(oldMax) {
+    const c = C.state.combat;
+    const newStats = M.combatStats(C.state);
+    if (newStats.maxHp > oldMax && c.hp > 0) c.hp += newStats.maxHp - oldMax;
+    c.hp = clamp(Math.round(c.hp) || 1, 1, newStats.maxHp);
+  }
+
+  function equipGear(uid) {
+    const state = C.state;
+    const inv = state.inventory;
+    const owned = inv.gear.find((g) => g.uid === uid);
+    if (!owned) return;
+    const item = ITEMS[owned.baseId];
+    if (!item) return;
+    const slots = GEAR_SLOTS.filter((id) => SLOT_TYPE[id] === item.slot);
+    if (!slots.length) return;
+    const already = slots.find((id) => inv.equipped[id] === uid);
+    if (already) { unequipGear(already); return; }
+    const target = slots.find((id) => !inv.equipped[id]) || slots[0];
+    const oldMax = M.combatStats(state).maxHp;
+    inv.equipped[target] = uid;
+    reconcileCombatHp(oldMax);
+    saveNow();
+    sfx('upgrade');
+    renderPreservingScroll();
+  }
+
+  function unequipGear(slotId) {
+    const state = C.state;
+    if (!GEAR_SLOTS.includes(slotId)) return;
+    if (!state.inventory.equipped[slotId]) return;
+    const oldMax = M.combatStats(state).maxHp;
+    state.inventory.equipped[slotId] = null;
+    reconcileCombatHp(oldMax);
+    saveNow();
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function sellGear(uid) {
+    const state = C.state;
+    const inv = state.inventory;
+    const idx = inv.gear.findIndex((g) => g.uid === uid);
+    if (idx < 0) return;
+    const owned = inv.gear[idx];
+    const item = ITEMS[owned.baseId];
+    if (!item) return;
+    const oldMax = M.combatStats(state).maxHp;
+    GEAR_SLOTS.forEach((slotId) => { if (inv.equipped[slotId] === uid) inv.equipped[slotId] = null; });
+    inv.gear.splice(idx, 1);
+    state.gold += item.value;
+    state.stats.goldEarned += item.value;
+    reconcileCombatHp(oldMax);
+    saveNow();
+    sfx('coin');
+    syncChrome(true);
+    showToast('coin', 'Gear sold', `${item.name} → +${fmt(item.value)} gold.`, 'gold');
+    renderPreservingScroll();
+  }
+
+  function equipPotion(potionId, slotId) {
+    const state = C.state;
+    const inv = state.inventory;
+    if (!['potion1', 'potion2'].includes(slotId)) return;
+    if (!POTIONS[potionId] || (inv.potions[potionId] || 0) <= 0) {
+      sfx('error');
+      showToast('potion', 'None brewed yet', `Brew ${POTIONS[potionId] ? POTIONS[potionId].name : 'a potion'} first using herbs from Foraging.`);
+      return;
+    }
+    if (inv.equipped[slotId] === potionId) return;
+    inv.equipped[slotId] = potionId;
+    saveNow();
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function clearPotion(slotId) {
+    if (!['potion1', 'potion2'].includes(slotId)) return;
+    if (!C.state.inventory.equipped[slotId]) return;
+    C.state.inventory.equipped[slotId] = null;
+    saveNow();
+    sfx('select');
+    renderPreservingScroll();
+  }
+
+  function brewPotion(potionId) {
+    const state = C.state;
+    const inv = state.inventory;
+    const p = POTIONS[potionId];
+    if (!p) return;
+    const s = state.skills.foraging;
+    const qty = s.resources[p.herb] || 0;
+    const herbTier = SKILLS.foraging.tiers.find((t) => t.id === p.herb);
+    const herbLabel = herbTier ? herbTier.name : p.herb;
+    if (qty < p.herbCost) {
+      sfx('error');
+      showToast('sprout', 'Not enough herbs', `${p.name} needs ${p.herbCost} × ${herbLabel}. You have ${fmt(qty)}. Start a Foraging task to gather more.`);
+      return;
+    }
+    s.resources[p.herb] = qty - p.herbCost;
+    inv.potions[potionId] = (inv.potions[potionId] || 0) + 1;
+    let autoSlot = null;
+    if (!inv.equipped.potion1) { inv.equipped.potion1 = potionId; autoSlot = 'Potion I'; }
+    else if (!inv.equipped.potion2) { inv.equipped.potion2 = potionId; autoSlot = 'Potion II'; }
+    saveNow();
+    sfx('upgrade');
+    showToast('potion', 'Potion brewed', `${p.name} added to your pack (${p.herbCost} ${herbLabel} used).${autoSlot ? ` Auto-assigned to ${autoSlot}.` : ''}`);
+    renderPreservingScroll();
+  }
+
+  /* ------------------------------------------------------------
+     Satchel, help & reset
+     ------------------------------------------------------------ */
+
+  function refreshBackground() {
+    if (!C.runtime.modalOpen) return;
+    renderPreservingScroll();
+  }
+
+  function openSatchel(refresh) {
+    const runtime = C.runtime;
+    if (refresh && runtime.modalOpen && runtime.modalKind === 'satchel') {
+      C.els.modalRoot.innerHTML = modalShell(V.satchelHtml(), { className: 'is-wide', labelledBy: 'modal-title', noAnim: true });
+      refreshBackground();
+      return;
+    }
+    if (runtime.modalOpen) return;
+    const html = modalShell(V.satchelHtml(), { className: 'is-wide', labelledBy: 'modal-title', noAnim: runtime.modalKind === 'satchel' });
+    showModal(html, { kind: 'satchel', returnFocus: '#satchel-btn' });
+  }
+
+  function sellItem(key) {
+    const state = C.state;
+    const parts = String(key).split(':');
+    const skillId = parts[0];
+    const tierId = parts[1];
+    const def = SKILLS[skillId];
+    const s = state.skills[skillId];
+    if (!def || !s) return;
+    const tier = M.tierById(skillId, tierId);
+    if (!tier) return;
+    const qty = s.resources[tierId] || 0;
+    if (qty <= 0) return;
+    const gain = qty * tier.value;
+    s.resources[tierId] = 0;
+    state.gold += gain;
+    state.stats.goldEarned += gain;
+    saveNow();
+    sfx('coin');
+    syncChrome(true);
+    showToast('coin', 'Sold!', `${fmt(qty)}× ${tier.name} → +${fmt(gain)} gold.`, 'gold');
+    openSatchel(true);
+  }
+
+  function sellAll() {
+    const state = C.state;
+    const inv = C.getInventory();
+    const count = inv.reduce((a, g) => a + g.count, 0);
+    const value = inv.reduce((a, g) => a + g.value, 0);
+    if (count <= 0 || value <= 0) return;
+    inv.forEach((g) => {
+      g.rows.forEach((r) => { state.skills[g.skill.id].resources[r.tier.id] = 0; });
+    });
+    state.gold += value;
+    state.stats.goldEarned += value;
+    saveNow();
+    sfx('coin');
+    syncChrome(true);
+    showToast('coin', 'Satchel sold!', `${fmt(count)} goods → +${fmt(value)} gold.`, 'gold');
+    openSatchel(true);
+  }
+
+  function openHelp() {
+    if (C.runtime.modalOpen) return;
+    showModal(modalShell(V.helpHtml(), { labelledBy: 'modal-title' }), { kind: 'help', returnFocus: '#help-btn' });
+  }
+
+  function openResetConfirm() {
+    showModal(modalShell(V.resetConfirmHtml(), { labelledBy: 'modal-title' }), { kind: 'reset', returnFocus: '#help-btn' });
+  }
+
+  function resetProgress() {
+    pendingUnlocks.length = 0;
+    C.state = M.freshState();
+    C.runtime.nodeHp = {};
+    C.runtime.offlineSummary = null;
+    saveNow();
+    closeModal(true);
+    C.setRoute('camp');
+    if (parseHash() !== 'camp') {
+      try { location.hash = '#/camp'; } catch (err) { /* file:// may restrict history */ }
+    }
+    renderRoute();
+    syncChrome();
+    showToast('sprout', 'A fresh start', 'Your guild progress has been reset. Iron is waiting in the mines.');
+  }
+
+  /* ------------------------------------------------------------
+     Events
+     ------------------------------------------------------------ */
+
+  function handleModalKeydown(e) {
+    const runtime = C.runtime;
+    if (!runtime.modalOpen) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (runtime.modalDismissible) closeModal();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const modal = $('.modal', C.els.modalRoot);
+      if (!modal) return;
+      const focusables = $$('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', modal).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (focusables.length === 0) { e.preventDefault(); return; }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  function onModalClick(e) {
+    const runtime = C.runtime;
+    if (e.target === C.els.modalRoot) {
+      if (runtime.modalDismissible) closeModal();
+      return;
+    }
+    const sellItemBtn = e.target.closest('[data-sell-item]');
+    if (sellItemBtn) { e.preventDefault(); sellItem(sellItemBtn.dataset.sellItem); return; }
+    if (e.target.closest('[data-sell-all]')) { e.preventDefault(); sellAll(); return; }
+    if (e.target.closest('[data-reset-request]')) { e.preventDefault(); openResetConfirm(); return; }
+    if (e.target.closest('[data-confirm-reset]')) { e.preventDefault(); resetProgress(); return; }
+    const closer = e.target.closest('[data-modal-close]');
+    if (closer) { e.preventDefault(); closeModal(); }
+  }
+
+  function onViewClick(e) {
+    const viewBtn = e.target.closest('[data-view]');
+    if (viewBtn) {
+      e.preventDefault();
+      const navOpts = viewBtn.dataset.scroll ? { scroll: viewBtn.dataset.scroll } : { top: true };
+      navigate(viewBtn.dataset.view, navOpts);
+      return;
+    }
+    const actionBtn = e.target.closest('[data-action]');
+    if (!actionBtn) return;
+    const action = actionBtn.dataset.action;
+    switch (action) {
+      case 'toggle-gather': toggleGather(actionBtn.dataset.skill || C.route, actionBtn.dataset.tier); break;
+      case 'toggle-combat': toggleCombat(); break;
+      case 'stop-task': stopTask(); break;
+      case 'select-tier': selectTier(actionBtn.dataset.tier); break;
+      case 'upgrade-tool': upgradeTool(); break;
+      case 'select-style': selectStyle(actionBtn.dataset.style); break;
+      case 'select-foe': selectFoe(actionBtn.dataset.foe); break;
+      case 'sip-potion': sipPotion(); break;
+      case 'equip-gear': equipGear(actionBtn.dataset.uid); break;
+      case 'unequip-gear': unequipGear(actionBtn.dataset.slot); break;
+      case 'sell-gear': sellGear(actionBtn.dataset.uid); break;
+      case 'equip-potion': equipPotion(actionBtn.dataset.potion, actionBtn.dataset.slot); break;
+      case 'clear-potion': clearPotion(actionBtn.dataset.slot); break;
+      case 'brew-potion': brewPotion(actionBtn.dataset.potion); break;
+      default: break;
+    }
+  }
+
+  function onKeyDown(e) {
+    if (C.runtime.modalOpen) handleModalKeydown(e);
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      saveNow();
+      return;
+    }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (away > 30000 && C.state.action) {
+      const summary = C.applyOffline();
+      if (summary) {
+        queueUnlocksFromOffline(summary);
+        if (C.route !== 'inventory') renderPreservingScroll(); else syncChrome();
+        syncChrome();
+        if (!C.runtime.modalOpen) openOfflineModal(summary);
+        return;
+      }
+    }
+    processAndHandle();
+  }
+
+  function bindGlobalEvents() {
+    const els = C.els;
+    window.addEventListener('hashchange', onRouteChange);
+
+    $$('[data-view]').forEach((btn) => {
+      if (btn.closest('#view') || btn.closest('#modal-root')) return;
+      btn.addEventListener('click', () => navigate(btn.dataset.view, { top: btn.classList.contains('brand') }));
+    });
+    els.satchelBtn.addEventListener('click', () => { if (!C.runtime.modalOpen) { sfx('select'); openSatchel(false); } });
+    els.helpBtn.addEventListener('click', () => { if (!C.runtime.modalOpen) { sfx('select'); openHelp(); } });
+    els.soundBtn.addEventListener('click', () => {
+      C.state.settings.sound = !C.state.settings.sound;
+      saveNow();
+      syncChrome();
+      if (C.state.settings.sound) sfx('coin');
+      showToast(C.state.settings.sound ? 'sparkle' : 'info', C.state.settings.sound ? 'Sound on' : 'Sound off', C.state.settings.sound ? 'Idle ticks, level-ups and coin sounds are back.' : 'The deepwood is quiet for now.');
+    });
+
+    els.view.addEventListener('click', onViewClick);
+    els.modalRoot.addEventListener('click', onModalClick);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pagehide', () => { saveNow(); });
+    window.addEventListener('beforeunload', () => { saveNow(); });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+
+  /* ------------------------------------------------------------
+     Boot
+     ------------------------------------------------------------ */
+
+  function init() {
+    const els = C.els;
+    els.view = $('#view');
+    els.topGold = $('#top-gold');
+    els.goldChip = $('.gold-chip');
+    els.satchelBtn = $('#satchel-btn');
+    els.soundBtn = $('#sound-btn');
+    els.helpBtn = $('#help-btn');
+    els.modalRoot = $('#modal-root');
+    els.toastStack = $('#toast-stack');
+    if (!els.view) return;
+
+    C.setRoute(parseHash());
+    bindGlobalEvents();
+
+    // Offline progress is resolved before the first paint so the page shows current numbers.
+    const offline = C.applyOffline();
+    if (offline) queueUnlocksFromOffline(offline);
+    renderRoute();
+    syncChrome();
+    if (!window.location.hash) {
+      try { history.replaceState(null, '', '#/camp'); } catch (err) { /* file:// may restrict history */ }
+    }
+
+    if (offline) {
+      later(() => { if (!C.runtime.modalOpen) openOfflineModal(offline); }, 260);
+    } else {
+      const results = C.processDue();
+      if (results && results.length) handleLiveTicks(results);
+    }
+
+    setInterval(processAndHandle, 200);
+    setInterval(() => updateClocks(), 100);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  /* ------------------------------------------------------------
+     Debug / automated-check surface
+     ------------------------------------------------------------ */
+
+  window.MosswordGame = {
+    get state() { return C.state; },
+    get route() { return C.route; },
+    get pendingUnlocks() { return pendingUnlocks.slice(); },
+    navigate, selectTier, toggleGather, toggleCombat, stopTask, upgradeTool,
+    selectStyle, selectFoe, sipPotion,
+    equipGear, unequipGear, sellGear, equipPotion, clearPotion, brewPotion,
+    openSatchel, openHelp, resetProgress, saveNow, xpPct: C.xpPct,
+    processNow: processAndHandle, applyOffline: C.applyOffline,
+    debugAddXp(skillId, amount) { const r = C.addXp(skillId, amount); renderRoute(); return r; }
+  };
+})();

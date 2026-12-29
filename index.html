@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081711">
-  <meta name="description" content="Mossword is a cozy dark-green browser game about mining, woodcutting and foraging in the deepwood. Start with Iron, then unlock a new ore every 5 levels.">
+  <meta name="description" content="Mossword is a cozy dark-green idle game. Set Mining, Woodcutting, Foraging, Butcher, Hunting or Smithing tasks, fight in the arena with Swords, Daggers and Staves, and gear up your hero.">
   <title>Mossword — Deepwood Guild</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Mossword">
   <meta property="og:title" content="Mossword — Deepwood Guild">
-  <meta property="og:description" content="A cozy dark-green browser game. Mine Iron first, then unlock Silver, Gold, Mithril, Adamantite and Runite every 5 levels. Chop timber and gather herbs too.">
+  <meta property="og:description" content="A cozy dark-green idle game. Start an automatic task, unlock a new tier every 5 levels, then fight Swords, Daggers and Staves in the arena for loot, gear and potions.">
   <meta property="og:url" content="https://cdtorresq-design.github.io/mossword/">
   <meta property="og:image" content="https://cdtorresq-design.github.io/mossword/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="Mossword game home screen with a glowing emerald cave, pickaxe and crystal formations">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Mossword — Deepwood Guild">
-  <meta name="twitter:description" content="Mine, chop and forage in a cozy dark-green browser game. First ore: Iron. New ore every 5 levels.">
+  <meta name="twitter:description" content="An idle dark-green browser game: six gathering trades, three combat styles, gear, rings and potions. First ore: Iron. New tier every 5 levels.">
   <meta name="twitter:image" content="https://cdtorresq-design.github.io/mossword/og-image.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,10 +45,6 @@
       </button>
 
       <nav class="topnav" aria-label="Guild skills">
-        <button class="nav-btn" type="button" data-view="camp" aria-label="Open camp">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 12 5l9 15M7.5 20 12 12l4.5 8M12 5v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Camp</span>
-        </button>
         <button class="nav-btn nav-pickaxe" id="topbar-pickaxe" type="button" data-view="mining" aria-label="Open the Mining interface">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4.3 9.6c4.6-4.7 10.8-4.7 15.4 0-2.7-.7-5.2-.7-7.7 0-2.5-.7-5-.7-7.7 0Z" fill="currentColor"/>
@@ -64,6 +60,22 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C11 4 5 8 5 15c0 2 .7 3.7 2 5 5-1 13-5 13-16Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4 21c2-6 6-10 11-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
           <span>Herbs</span>
         </button>
+        <button class="nav-btn" type="button" data-view="butcher" aria-label="Open Butcher">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l3.5 4.5V15H9.5L5 20V4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="14.2" cy="9" r="1.2" fill="currentColor"/><path d="M5 15h12.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          <span>Butcher</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="hunting" aria-label="Open Hunting">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3c7 4 9 7 9 9s-2 5-9 9M6 3v18M3 12h16m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Hunting</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="smithing" aria-label="Open Smithing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15l2 3h1c0 3-2.5 5-6 5h-3l1 4H8l1-4H7c-2 0-4-1-4-4V7Zm4 12h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Smithing</span>
+        </button>
+        <button class="nav-btn nav-combat" type="button" data-view="combat" aria-label="Open Combat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l11.5 11.5M20 4 8.5 15.5M4 4l1 4 4 1M20 4l-1 4-4 1M7 16l-3 4M5 18l2 2M17 16l3 4M19 18l-2 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Combat</span>
+        </button>
       </nav>
 
       <div class="topbar-right">
@@ -72,6 +84,9 @@
           <span class="sr-only">Gold:</span>
           <strong id="top-gold">0</strong>
         </div>
+        <button class="icon-btn" id="pack-btn" type="button" data-view="inventory" data-top-view="inventory" aria-label="Open pack and equipment" title="Pack &amp; equipment">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V6a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="4" y="8" width="16" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 13h8v4H8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+        </button>
         <button class="icon-btn" id="satchel-btn" type="button" aria-label="Open satchel" title="Satchel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h14l1.2 9.2a1.8 1.8 0 0 1-1.8 2H5.6a1.8 1.8 0 0 1-1.8-2L5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.5 9.5V8a3.5 3.5 0 0 1 7 0v1.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M9 14h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
         </button>
@@ -93,6 +108,16 @@
 
   <noscript><p class="noscript">Mossword needs JavaScript enabled to play.</p></noscript>
   <script src="data.js"></script>
-  <script src="game.js"></script>
+  <script src="content-skills.js"></script>
+  <script src="content-items.js"></script>
+  <script src="content-state.js"></script>
+  <script src="content-icons.js"></script>
+  <script src="content-nodes.js"></script>
+  <script src="content-scenes.js"></script>
+  <script src="content-foes.js"></script>
+  <script src="game-core.js"></script>
+  <script src="game-views.js"></script>
+  <script src="game-views2.js"></script>
+  <script src="game-ui.js"></script>
 </body>
 </html>
