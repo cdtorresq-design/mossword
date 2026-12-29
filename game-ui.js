@@ -1153,13 +1153,20 @@
       App.net.onAuthChange = onAuthChange;
     }
 
-    // The login gate: until the player signs in with Google, the camp stays
+    // If Google redirected back with an access token, adopt the identity
+    // before any gate/engine logic runs.
+    let googleReturn = false;
+    if (App.net && typeof App.net.handleGoogleRedirect === 'function') {
+      googleReturn = (await App.net.handleGoogleRedirect()) === true;
+    }
+
+    // The login gate: until the player signs in, the camp stays
     // closed and the idle engine doesn't even start.
     if (App.net && App.net.gateActive()) {
       showGate();
       return;
     }
-    startEngine();
+    startEngine(googleReturn);
   }
 
   /* ------------------------------------------------------------
@@ -1273,7 +1280,7 @@
      Engine start/stop
      ------------------------------------------------------------ */
 
-  function startEngine() {
+  function startEngine(justSignedIn) {
     if (engineOn) return;
     engineOn = true;
     hideGate();
@@ -1297,7 +1304,13 @@
 
     engineTimers.push(setInterval(processAndHandle, 200));
     engineTimers.push(setInterval(() => updateClocks(), 100));
-    if (App.net && App.net.cloudInfo) later(maybeOfferCloudRestore, 600);
+    if (justSignedIn && App.net) {
+      showToast('sparkle', 'Signed in with Google', `Welcome, ${App.net.authState().name || App.net.authState().email}. Your progress is bound to your account.`);
+      if (App.net.submit) App.net.submit(true);
+      else later(maybeOfferCloudRestore, 600);
+    } else if (App.net && App.net.cloudInfo) {
+      later(maybeOfferCloudRestore, 600);
+    }
   }
 
   function stopEngine() {

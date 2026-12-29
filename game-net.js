@@ -75,13 +75,12 @@
   const AUTH = { mode: null, id: null, sub: null, email: '', name: '', picture: '', exp: 0, token: '', out: false };
 
   function persistAuth() {
-    // Email sessions persist (remember-me); Google access tokens never do —
-    // they are renewed silently or re-requested on sign-in.
+    // Email sessions and short-lived Google tokens are both persisted
+    // (remember-me); both are revocable / expire server-side.
     try {
       localStorage.setItem(AUTH_KEY, JSON.stringify({
         mode: AUTH.mode, id: AUTH.id, sub: AUTH.sub, email: AUTH.email, name: AUTH.name,
-        picture: AUTH.picture, exp: AUTH.exp, out: AUTH.out,
-        session: AUTH.mode === 'email' ? AUTH.token : ''
+        picture: AUTH.picture, exp: AUTH.exp, out: AUTH.out, token: AUTH.token
       }));
     } catch (err) { /* storage can be blocked */ }
   }
@@ -99,7 +98,7 @@
         AUTH.picture = /^https:\/\//.test(String(a.picture || '')) ? String(a.picture) : '';
         AUTH.exp = Number(a.exp) || 0;
         AUTH.out = a.out === true;
-        AUTH.token = AUTH.mode === 'email' ? String(a.session || '') : ''; // Google tokens are never persisted
+        AUTH.token = String(a.token || '');
       }
     } catch (err) { /* corrupted auth blob is ignored */ }
   }
@@ -183,72 +182,51 @@
     accountAction_({ action: 'login', email: String(email).trim().toLowerCase(), password }, cb);
   }
 
-  let tokenClient = null;
-  let pendingTokenCb = null;
+  /* Google sign-in uses a FULL-PAGE REDIRECT (implicit token flow).
+     Popups break in embedded browsers (the relay page hangs forever),
+     so instead we navigate to Google's consent in this tab and read the
+     access token from the URL fragment when the page comes back. */
 
-  function withGis(cb) {
-    if (window.google && window.google.accounts && window.google.accounts.oauth2) { cb(); return; }
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true;
-    s.defer = true;
-    s.onload = () => cb();
-    s.onerror = () => { NET.authBusy = false; if (pendingTokenCb) { const f = pendingTokenCb; pendingTokenCb = null; f(false); } };
-    document.head.appendChild(s);
+  function gameRedirectUri() {
+    return location.origin + location.pathname;
   }
 
-  function ensureTokenClient() {
-    withGis(() => {
-      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-        NET.authBusy = false;
-        if (pendingTokenCb) { const f = pendingTokenCb; pendingTokenCb = null; f(false); }
-        return;
-      }
-      if (!tokenClient) {
-        tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId(),
-          scope: 'openid email profile',
-          callback: onTokenResponse
-        });
-      }
-      if (pendingTokenCb) {
-        const f = pendingTokenCb;
-        try {
-          // Keep pendingTokenCb set — onTokenResponse consumes it when the
-          // access token arrives (the GIS callback is asynchronous).
-          tokenClient.requestAccessToken({ prompt: f.interactive ? 'select_account' : '' });
-        } catch (err) {
-          pendingTokenCb = null;
-          NET.authBusy = false;
-          f(false);
-        }
-      }
+  function startGoogleSignIn() {
+    const state = 'gs' + Math.random().toString(36).slice(2, 12);
+    try { localStorage.setItem(OAUTH_STATE_KEY, state); } catch (err) { /* storage can be blocked */ }
+    const params = new URLSearchParams({
+      client_id: clientId(),
+      response_type: 'token',
+      scope: 'openid email profile',
+      redirect_uri: gameRedirectUri(),
+      state,
+      prompt: 'select_account'
     });
+    location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
   }
 
-  function onTokenResponse(resp) {
-    const cb = pendingTokenCb;
-    pendingTokenCb = null;
-    if (!resp || !resp.access_token) {
-      // Renewal refused (session gone): drop the stale token and park
-      // uploads until the player clicks sign-in again.
-      AUTH.token = '';
-      AUTH.exp = 0;
-      persistAuth();
-      NET.renewFailed = true;
-      NET.authBusy = false;
-      if (cb) cb(false);
-      return;
-    }
-    AUTH.token = resp.access_token;
-    AUTH.exp = Date.now() + (Number(resp.expires_in) || 3500) * 1000;
-    fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${AUTH.token}` } })
+  function parseFragment() {
+    const hash = String(location.hash || '').replace(/^#/, '');
+    if (!hash || hash.indexOf('access_token=') < 0) return null;
+    const params = new URLSearchParams(hash);
+    return {
+      access_token: params.get('access_token'),
+      expires_in: Number(params.get('expires_in')) || 3600,
+      state: params.get('state')
+    };
+  }
+
+  function finishGoogleSignIn(token, expiresIn) {
+    AUTH.mode = 'google';
+    AUTH.token = String(token);
+    AUTH.exp = Date.now() + (Number(expiresIn) || 3600) * 1000;
+    persistAuth();
+    NET.authBusy = true;
+    return fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${AUTH.token}` } })
       .then((r) => r.json())
       .then((info) => {
         if (!info || !info.sub) throw new Error('userinfo');
-        AUTH.mode = 'google';
         AUTH.sub = String(info.sub);
-        AUTH.id = null; // email-account ids don't apply to Google sessions
         AUTH.email = String(info.email || '').slice(0, 80).toLowerCase();
         AUTH.name = String(info.name || '').slice(0, 60);
         AUTH.picture = /^https:\/\//.test(String(info.picture || '')) ? String(info.picture) : '';
@@ -256,22 +234,26 @@
         bindIdentity();
         NET.renewFailed = false;
         NET.authBusy = false;
-        if (cb) cb(true);
+        return true;
       })
       .catch(() => {
         NET.renewFailed = true;
         NET.authBusy = false;
-        if (cb) cb(false);
+        return false;
       });
   }
 
-  // interactive=true pops the Google chooser; false tries a silent renewal.
-  function requestToken(interactive, cb) {
-    if (!clientId()) { cb(false); return; }
-    if (NET.authBusy) { cb(false); return; }
-    NET.authBusy = true;
-    pendingTokenCb = Object.assign(function (ok) { cb(ok); }, { interactive });
-    ensureTokenClient();
+  // Called once at boot: if Google redirected back with a token, adopt it.
+  async function handleGoogleRedirect() {
+    const frag = parseFragment();
+    if (!frag || !frag.access_token) return false;
+    let stored = '';
+    try { stored = localStorage.getItem(OAUTH_STATE_KEY) || ''; } catch (err) { /* ignore */ }
+    // clean the URL regardless, so the token doesn't linger in history
+    history.replaceState(null, '', location.pathname + location.search + '#/camp');
+    if (!frag.state || !stored || frag.state !== stored) return false;
+    try { localStorage.removeItem(OAUTH_STATE_KEY); } catch (err) { /* ignore */ }
+    return finishGoogleSignIn(frag.access_token, frag.expires_in);
   }
 
   function bindIdentity() {
@@ -302,19 +284,11 @@
       if (NET.render) NET.render();
       return;
     }
-    requestToken(true, (ok) => {
-      if (ok) {
-        AUTH.out = false;
-        persistAuth();
-        showToast('sparkle', 'Signed in', `Welcome, ${AUTH.name || AUTH.email}. Only your Google account can update your score now.`);
-        authChanged();
-        submit(true);
-      } else {
-        showToast('info', 'Sign-in did not finish', 'Google sign-in was closed or blocked. Try again in a moment.');
-        authChanged();
-      }
-      if (NET.render) NET.render();
-    });
+    AUTH.out = false;
+    persistAuth();
+    // Full-page redirect — no popups. The token returns in the URL fragment
+    // and handleGoogleRedirect() picks it up on load.
+    startGoogleSignIn();
   }
 
   function signOut() {
@@ -327,12 +301,9 @@
           body: JSON.stringify({ action: 'logout', email: AUTH.email, token: AUTH.token })
         }).catch(() => {});
       } catch (err) { /* logout is best-effort */ }
-    } else {
-      try {
-        if (window.google && window.google.accounts && window.google.accounts.oauth2 && AUTH.token) {
-          window.google.accounts.oauth2.revoke(AUTH.token, () => {});
-        }
-      } catch (err) { /* revocation is best-effort */ }
+    } else if (AUTH.token) {
+      // Revoke the Google access token (best-effort; endpoint may not allow CORS).
+      try { fetch('https://accounts.google.com/o/oauth2/revoke?token=' + encodeURIComponent(AUTH.token), { mode: 'no-cors' }).catch(() => {}); } catch (err) { /* best-effort */ }
     }
     AUTH.mode = null;
     AUTH.id = null;
@@ -426,9 +397,10 @@
     if (!force && NET.lastSig !== null && signature(digest()) === NET.lastSig && now - NET.lastSubmit < HEARTBEAT_MS) return false;
 
     if (!tokenValid()) {
+      // Google tokens can't be renewed silently in redirect mode — park
+      // uploads until the player clicks "Sign in with Google" again.
+      if (AUTH.mode === 'google') NET.renewFailed = true;
       if (reason === 'unload' || NET.renewFailed || NET.authBusy) return false;
-      const ok = await new Promise((res) => requestToken(false, res));
-      if (!ok || !tokenValid()) return false;
     }
 
     NET.lastSubmit = now;
