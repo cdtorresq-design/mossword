@@ -992,6 +992,85 @@ button.equip-slot.is-filled:hover { background: linear-gradient(140deg, color-mi
 }
 
 /* ============================================================
+   Global leaderboard
+   ============================================================ */
+
+.board-title-icon { color: var(--gold-bright); background: rgba(232, 184, 77, 0.12); border-color: rgba(232, 184, 77, 0.32); }
+#board-btn.is-active { color: var(--gold-bright); background: rgba(232, 184, 77, 0.14); border-color: rgba(232, 184, 77, 0.4); }
+.board-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.6fr); gap: 16px; align-items: start; }
+.board-panel, .board-side { padding: 20px 20px 18px; min-width: 0; }
+.board-panel .panel-heading, .board-side .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.board-panel h3, .board-side h3 { font-family: var(--serif); font-size: 1.05rem; font-weight: 700; }
+.board-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.board-row {
+  --board-gold: #ffd479;
+  --board-silver: #cfd8de;
+  --board-bronze: #d8a06f;
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) repeat(4, minmax(52px, auto)) auto;
+  align-items: center; gap: 8px; padding: 9px 12px 9px 8px; border-radius: 12px;
+  background: rgba(3, 12, 7, 0.28); border: 1px solid rgba(168, 217, 119, 0.08);
+}
+.board-row:nth-child(2n) { background: rgba(3, 12, 7, 0.2); }
+.board-row.is-you { border-color: rgba(168, 217, 119, 0.4); background: linear-gradient(135deg, rgba(168, 217, 119, 0.14), rgba(168, 217, 119, 0.03)); box-shadow: inset 3px 0 0 var(--moss); }
+.board-rank { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--medal); background: color-mix(in srgb, var(--medal) 12%, rgba(2, 10, 6, 0.4)); border: 1px solid color-mix(in srgb, var(--medal) 30%, transparent); font-weight: 800; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.board-rank svg { width: 13px; height: 13px; position: absolute; margin: -14px 0 0 -13px; }
+.board-rank { position: relative; }
+.board-rank b { position: relative; }
+.board-who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.board-who strong { font-size: 0.88rem; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-who small { font-size: 0.66rem; color: var(--faint); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-stat { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.board-stat b { font-size: 0.86rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.board-stat small { font-size: 0.55rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+.board-when { font-size: 0.62rem; color: var(--faint); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.board-empty { display: flex; align-items: flex-start; gap: 12px; padding: 26px 14px; border-radius: 14px; border: 1px dashed rgba(168, 217, 119, 0.2); color: var(--muted); }
+.board-empty svg { width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px; color: var(--moss); }
+.board-empty strong { display: block; color: var(--text); font-size: 0.95rem; margin-bottom: 4px; }
+.board-empty p { font-size: 0.8rem; line-height: 1.55; color: var(--muted); }
+.board-empty code { font-size: 0.74rem; color: var(--moss-bright); background: rgba(2, 10, 6, 0.5); padding: 1px 6px; border-radius: 6px; }
+.board-empty.is-loading svg { animation: pulse-dot 1.6s ease-out infinite; }
+.board-empty.is-error { border-color: rgba(234, 130, 111, 0.35); }
+.board-empty.is-error svg { color: #ffb1a3; }
+.board-empty .btn { margin-top: 10px; }
+
+.board-sync { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(3, 12, 7, 0.3); border: 1px solid rgba(168, 217, 119, 0.12); }
+.board-sync > div { flex: 1; min-width: 0; }
+.board-sync strong { display: block; font-size: 0.84rem; font-weight: 800; }
+.board-sync span { font-size: 0.68rem; color: var(--muted); font-weight: 600; }
+.board-sync-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--faint); }
+.board-sync.is-on { border-color: rgba(168, 217, 119, 0.3); background: rgba(168, 217, 119, 0.07); }
+.board-sync.is-on .board-sync-dot { background: var(--moss-bright); box-shadow: 0 0 0 3px rgba(168, 217, 119, 0.16); }
+.board-sync.is-off { opacity: 0.85; }
+.board-sync .btn { flex-shrink: 0; }
+.board-name { margin-top: 14px; }
+.board-name label { display: block; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+.board-name-row { display: flex; gap: 6px; }
+.board-input {
+  flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; font: inherit; font-weight: 700; color: var(--text);
+  background: rgba(2, 10, 6, 0.5); border: 1px solid rgba(168, 217, 119, 0.18); outline: none; transition: border-color .18s ease;
+}
+.board-input::placeholder { color: var(--faint); font-weight: 600; }
+.board-input:focus { border-color: rgba(168, 217, 119, 0.45); }
+.board-name small { display: block; margin-top: 6px; font-size: 0.66rem; line-height: 1.45; color: var(--faint); }
+.board-tip { display: flex; gap: 7px; align-items: flex-start; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(168, 217, 119, 0.1); font-size: 0.72rem; line-height: 1.5; color: var(--faint); }
+.board-tip svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; color: var(--moss); }
+.board-summary-card .inv-totals strong { color: var(--gold-bright); }
+
+@media (max-width: 1180px) {
+  .board-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  /* spans inside .board-row: 1 rank · 2 lvl · 3 combat · 4 kills · 5 gold · 6 when */
+  .board-row { grid-template-columns: 30px minmax(0, 1fr) repeat(2, minmax(52px, auto)); }
+  .board-row > span:nth-of-type(n+4) { display: none; }
+}
+@media (max-width: 640px) {
+  .board-panel, .board-side { padding: 16px 14px 14px; }
+  .board-row { padding: 8px 10px 8px 6px; gap: 6px; }
+  .board-stat b { font-size: 0.8rem; }
+}
+
+/* ============================================================
    Keyframes
    ============================================================ */
 

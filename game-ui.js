@@ -25,7 +25,7 @@
 
   function parseHash() {
     const raw = (location.hash || '').replace(/^#\/?/, '').toLowerCase();
-    if (SKILLS[raw] || raw === 'camp' || raw === 'combat' || raw === 'inventory') return raw;
+    if (SKILLS[raw] || raw === 'camp' || raw === 'combat' || raw === 'inventory' || raw === 'leaderboard') return raw;
     return 'camp';
   }
 
@@ -33,6 +33,7 @@
     if (route === 'camp') return 'Mossword — Deepwood Guild';
     if (route === 'combat') return 'Combat — Mossword';
     if (route === 'inventory') return 'Pack & Equipment — Mossword';
+    if (route === 'leaderboard') return 'Leaderboard — Mossword';
     return `${SKILLS[route].name} — Mossword`;
   }
 
@@ -43,6 +44,7 @@
     if (route === 'camp') html = V.campView();
     else if (route === 'combat') html = V.combatView();
     else if (route === 'inventory') html = V.inventoryView();
+    else if (route === 'leaderboard') html = V.boardView ? V.boardView() : '';
     else html = V.skillView(route);
     C.els.view.innerHTML = html;
     C.els.view.classList.remove('view-enter');
@@ -71,7 +73,7 @@
   }
 
   function navigate(view, opts) {
-    if (!SKILLS[view] && view !== 'camp' && view !== 'combat' && view !== 'inventory') view = 'camp';
+    if (!SKILLS[view] && view !== 'camp' && view !== 'combat' && view !== 'inventory' && view !== 'leaderboard') view = 'camp';
     if (parseHash() === view) {
       if (C.route !== view) { C.setRoute(view); renderRoute(); }
       handleAfterNav(opts);
@@ -474,6 +476,10 @@
     const act = C.state.action;
     const texts = $$('[data-clock="text"]');
     const bars = $$('[data-clock="bar"]');
+    if (C.route === 'leaderboard' && App.net) {
+      const netEl = $('[data-net-synced]');
+      if (netEl) netEl.textContent = App.net.syncedText();
+    }
     if (!act || !act.nextAt) {
       texts.forEach((el) => { el.textContent = 'Not running'; });
       bars.forEach((el) => { el.style.width = '0%'; });
@@ -491,6 +497,7 @@
     const results = C.processDue();
     if (results && results.length) handleLiveTicks(results);
     updateClocks();
+    if (App.net) App.net.tick();
   }
 
   /* ------------------------------------------------------------
@@ -1008,6 +1015,9 @@
       case 'equip-potion': equipPotion(actionBtn.dataset.potion, actionBtn.dataset.slot); break;
       case 'clear-potion': clearPotion(actionBtn.dataset.slot); break;
       case 'brew-potion': brewPotion(actionBtn.dataset.potion); break;
+      case 'net-refresh': if (App.net) App.net.refresh(true); break;
+      case 'net-save-name': if (App.net) App.net.saveName(); break;
+      case 'net-toggle-sync': if (App.net) App.net.toggleSync(); break;
       default: break;
     }
   }
@@ -1027,6 +1037,7 @@
     if (away > 30000 && C.state.action) {
       const summary = C.applyOffline();
       if (summary) {
+        if (App.net) App.net.submit(true);
         queueUnlocksFromOffline(summary);
         if (C.route !== 'inventory') renderPreservingScroll(); else syncChrome();
         syncChrome();
@@ -1058,8 +1069,8 @@
     els.view.addEventListener('click', onViewClick);
     els.modalRoot.addEventListener('click', onModalClick);
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('pagehide', () => { saveNow(); });
-    window.addEventListener('beforeunload', () => { saveNow(); });
+    window.addEventListener('pagehide', () => { saveNow(); if (App.net) App.net.submit(true, 'unload'); });
+    window.addEventListener('beforeunload', () => { saveNow(); if (App.net) App.net.submit(true, 'unload'); });
     document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
@@ -1085,6 +1096,7 @@
     // Offline progress is resolved before the first paint so the page shows current numbers.
     const offline = C.applyOffline();
     if (offline) queueUnlocksFromOffline(offline);
+    if (App.net) App.net.render = renderPreservingScroll;
     renderRoute();
     syncChrome();
     if (!window.location.hash) {
@@ -1093,9 +1105,11 @@
 
     if (offline) {
       later(() => { if (!C.runtime.modalOpen) openOfflineModal(offline); }, 260);
+      if (App.net) App.net.submit(true);
     } else {
       const results = C.processDue();
       if (results && results.length) handleLiveTicks(results);
+      if (App.net) App.net.tick();
     }
 
     setInterval(processAndHandle, 200);

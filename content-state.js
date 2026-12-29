@@ -16,6 +16,15 @@
 
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   function uidNum(uid) { const m = /^g(\d+)$/.exec(String(uid || '')); return m ? Number(m[1]) : 0; }
+  function randomId() {
+    let s = '';
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    for (let i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  function freshNet() {
+    return { id: randomId(), name: '', sync: true };
+  }
 
   function freshCombat() {
     const skills = {};
@@ -63,6 +72,7 @@
       combat: freshCombat(),
       inventory: starterInventory(),
       action: null,
+      net: freshNet(),
       stats: { strikes: 0, breaks: 0, crits: 0, items: 0, goldEarned: 0, kills: 0, deaths: 0, gearFound: 0 },
       settings: { sound: true },
       lastSeen: Date.now()
@@ -207,6 +217,14 @@
         const foeHp = FOE_BY_ID[fresh.combat.foe].hp;
         const rawEnemy = Number(c.enemyHp);
         fresh.combat.enemyHp = Number.isFinite(rawEnemy) && rawEnemy > 0 && rawEnemy <= foeHp ? Math.round(rawEnemy) : foeHp;
+      }
+
+      // Leaderboard identity (new in v2.1 — legacy saves get a fresh ID)
+      if (data.net && typeof data.net === 'object') {
+        if (/^[a-z0-9]{6,16}$/.test(String(data.net.id || ''))) fresh.net.id = String(data.net.id).toLowerCase();
+        const wantedName = String(data.net.name || '').trim().slice(0, 20);
+        if (wantedName) fresh.net.name = wantedName;
+        if (typeof data.net.sync === 'boolean') fresh.net.sync = data.net.sync;
       }
 
       // Active idle task

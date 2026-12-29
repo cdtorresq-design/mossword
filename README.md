@@ -73,11 +73,30 @@ Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an 
 - Close the tab or put your device to sleep and the guild keeps working. When you return, a **welcome-back report** sums up what your running task did: goods, XP, levels, unlocks, kills, gold, gear and potions used.
 - Offline progress is capped at **8 hours** (and 6,000 ticks). Leaving a tab in the background for more than 30 seconds applies the same catch-up when you come back, so a running task is never silently paused.
 
+## Global leaderboard
+
+The 🏆 trophy in the top bar opens a worldwide board ranked by **total gathering level** (then combat rank, then kills). While **syncing** is on (the default), every player's progress uploads automatically — roughly once a minute while playing, after long absences, and when the tab closes — so the board is always a live snapshot of everyone's current guild.
+
+- Scores carry a random player ID and an editable **guild name** (up to 20 letters) — nothing else personal.
+- Any player can pause syncing from the board's "Your entry" panel; their progress then stays on their device only.
+
+### One-time setup (~5 minutes)
+
+The board needs a free Google Sheet as its storage (GitHub Pages itself can't accept writes):
+
+1. Create a Google Sheet (e.g. "Mossword leaderboard").
+2. **Extensions → Apps Script**, delete the sample code, paste the contents of [`apps-script/Code.gs`](apps-script/Code.gs), save.
+3. **Deploy → New deployment → Web app** with *Execute as: Me* and *Who has access: Anyone*. Authorise and copy the Web app URL (it ends in `/exec`).
+4. Paste that URL into `ENDPOINT` at the top of [`game-net.js`](game-net.js), commit and push.
+
+Until the URL is set, the board politely explains it isn't connected yet and syncing stays disabled — the game itself is unaffected. Note the board is trust-based: a technically-minded player could fake a score, which is fine for a friends-and-family game.
+
 ## Features
 
 - Six gathering skills — **Mining, Woodcutting, Foraging, Butcher, Hunting, Smithing** — each with six unlockable tiers, unique SVG nodes and scenes.
 - Dedicated **Combat** tab with three leveling styles, six quarry tiers, arena art, floating damage/heal/loot numbers and hit effects.
 - Full **inventory**: equipment slots, pack, gear swapping, selling, potion brewing and belt assignment.
+- **Global leaderboard** backed by a Google Sheet, with automatic background syncing and an opt-out.
 - Idle engine with random 3–10 second ticks, live task banner, countdown bars and offline reports.
 - Hand-drawn inline SVG artwork (nodes, foes, backdrops, icons, hero art, favicon) — no external images.
 - Dark-green guild theme, responsive layouts for desktop, tablet and mobile.
@@ -123,12 +142,15 @@ https://cdtorresq-design.github.io/mossword/
 - `content-icons.js`, `content-nodes.js`, `content-scenes.js`, `content-foes.js` — extra SVG icons, nodes, backdrops and foes.
 - `game-core.js` — idle tick engine, XP, loot, potions, offline progress, persistence, audio and toasts.
 - `game-views.js`, `game-views2.js` — view rendering for camp, skills, combat, pack, modals and reports.
+- `game-net.js` — global leaderboard: score digest, throttled background uploads, board fetching and the leaderboard view. Set `ENDPOINT` here after deploying the Apps Script.
 - `game-ui.js` — hash routing, event handling, live timers, modal framework and the `window.MosswordGame` debug/automation surface.
+- `apps-script/Code.gs` — paste-ready Google Apps Script backend that stores one row per player in a Google Sheet.
 - `favicon.svg`, `og-image.png` — browser icon and social preview image.
 
 ## Tuning
 
 - Idle timings live in `content-state.js` (`IDLE`: `minMs`, `maxMs`, `offlineCapMs`, `combatHealThreshold`); tick safety limits (`MAX_OFFLINE_TICKS`) live in `game-core.js`.
+- Leaderboard timing lives in `game-net.js`: `SUBMIT_MIN_MS` (throttle between uploads), `HEARTBEAT_MS` (idle re-upload), `BOARD_TTL` (board cache) and `BOARD_MAX` (rows shown).
 - Gathering tiers, XP, node HP and values live in `content-skills.js`; gear stats, potions, combat styles and quarry live in `content-items.js`.
 - Shared numbers live at the top of `data.js`: `xpToNext(level)`, `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
 - Every unlock level is the `req` value on its tier entry.
