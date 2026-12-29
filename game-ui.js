@@ -1018,6 +1018,8 @@
       case 'net-refresh': if (App.net) App.net.refresh(true); break;
       case 'net-save-name': if (App.net) App.net.saveName(); break;
       case 'net-toggle-sync': if (App.net) App.net.toggleSync(); break;
+      case 'net-sign-in': if (App.net) App.net.signIn(); break;
+      case 'net-sign-out': if (App.net) App.net.signOut(); break;
       default: break;
     }
   }

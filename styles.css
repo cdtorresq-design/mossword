@@ -1033,7 +1033,19 @@ button.equip-slot.is-filled:hover { background: linear-gradient(140deg, color-mi
 .board-empty.is-error svg { color: #ffb1a3; }
 .board-empty .btn { margin-top: 10px; }
 
-.board-sync { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(3, 12, 7, 0.3); border: 1px solid rgba(168, 217, 119, 0.12); }
+.board-auth { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(3, 12, 7, 0.3); border: 1px solid rgba(168, 217, 119, 0.12); }
+.board-auth > div { flex: 1; min-width: 0; }
+.board-auth strong { display: block; font-size: 0.84rem; font-weight: 800; line-height: 1.3; }
+.board-auth span { display: block; font-size: 0.68rem; color: var(--muted); font-weight: 600; line-height: 1.4; }
+.board-auth .btn { flex-shrink: 0; }
+.board-auth.is-signed-in { border-color: rgba(168, 217, 119, 0.3); background: rgba(168, 217, 119, 0.07); }
+.board-auth.is-unlinked { opacity: 0.85; }
+.board-auth-icon { width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; display: grid; place-items: center; color: var(--moss-bright); background: rgba(168, 217, 119, 0.09); border: 1px solid rgba(168, 217, 119, 0.16); }
+.board-auth-icon svg { width: 17px; height: 17px; }
+.board-avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(168, 217, 119, 0.3); background: rgba(2, 10, 6, 0.4); }
+.board-avatar-fallback { display: grid; place-items: center; color: var(--moss-bright); }
+.board-avatar-fallback svg { width: 17px; height: 17px; }
+.board-sync { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(3, 12, 7, 0.3); border: 1px solid rgba(168, 217, 119, 0.12); margin-top: 10px; }
 .board-sync > div { flex: 1; min-width: 0; }
 .board-sync strong { display: block; font-size: 0.84rem; font-weight: 800; }
 .board-sync span { font-size: 0.68rem; color: var(--muted); font-weight: 600; }

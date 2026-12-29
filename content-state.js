@@ -219,9 +219,9 @@
         fresh.combat.enemyHp = Number.isFinite(rawEnemy) && rawEnemy > 0 && rawEnemy <= foeHp ? Math.round(rawEnemy) : foeHp;
       }
 
-      // Leaderboard identity (new in v2.1 — legacy saves get a fresh ID)
+      // Leaderboard identity (Google account id once signed in, else a local id)
       if (data.net && typeof data.net === 'object') {
-        if (/^[a-z0-9]{6,16}$/.test(String(data.net.id || ''))) fresh.net.id = String(data.net.id).toLowerCase();
+        if (/^[A-Za-z0-9_-]{6,32}$/.test(String(data.net.id || ''))) fresh.net.id = String(data.net.id);
         const wantedName = String(data.net.name || '').trim().slice(0, 20);
         if (wantedName) fresh.net.name = wantedName;
         if (typeof data.net.sync === 'boolean') fresh.net.sync = data.net.sync;

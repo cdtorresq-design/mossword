@@ -1,12 +1,17 @@
 /* ============================================================
-   MOSSWORD — global leaderboard sync (Google Sheets backend)
+   MOSSWORD — global leaderboard sync (Google Sheets + Google sign-in)
    ------------------------------------------------------------
-   One-time setup (5 minutes, see README):
-     1. Create a Google Sheet, open Extensions → Apps Script,
-        paste apps-script/Code.gs, save.
-     2. Deploy → New deployment → Web app → Execute as: me,
-        Who has access: Anyone. Copy the /exec URL.
-     3. Paste that URL into ENDPOINT below and push.
+   One-time setup (see README):
+     1. Google Sheet + apps-script/Code.gs deployed as a web app
+        (anyone may access) → paste its /exec URL into ENDPOINT.
+     2. Google Cloud Console → OAuth client ID (Web application)
+        with JS origin https://cdtorresq-design.github.io
+        → paste the client ID into OAUTH_CLIENT_ID.
+
+   Security model: uploads carry a Google access token. The Sheet
+   backend verifies the token and only accepts writes whose Google
+   account (sub) matches the claimed row id — nobody can update
+   another player's score without their Google login.
    ============================================================ */
 (function () {
   'use strict';
@@ -19,16 +24,23 @@
   const {
     SKILLS, SKILL_ORDER, STYLES, STYLE_ORDER, icon, fmt
   } = M;
-  const { $, esc, clamp, saveNow, showToast, formatDuration } = C;
+  const { $, esc, saveNow, showToast, formatDuration } = C;
 
   /* PASTE YOUR DEPLOYED APPS SCRIPT WEB-APP URL HERE (ends in /exec): */
   const ENDPOINT = '';
 
+  /* PASTE YOUR GOOGLE CLOUD OAUTH WEB CLIENT ID HERE (required to sync): */
+  const OAUTH_CLIENT_ID = '';
+
+  const AUTH_KEY = 'mossword-auth';
   const SUBMIT_MIN_MS = 90 * 1000;   // at most one upload every 90s while playing
   const HEARTBEAT_MS = 10 * 60 * 1000; // re-upload even without changes, keeps "last seen" fresh
   const BOARD_TTL = 30 * 1000;       // board cache lifetime
   const BOARD_MAX = 100;             // rows shown
   const NAME_MAX = 20;
+  const ID_RE = /^[A-Za-z0-9_-]{6,32}$/;
+
+  function clientId() { return String(NET.clientIdOverride || OAUTH_CLIENT_ID || '').trim(); }
 
   const NET = {
     endpointUrl: ENDPOINT,
@@ -37,6 +49,8 @@
     lastSynced: 0,
     lastError: null,
     syncing: false,
+    authBusy: false,
+    renewFailed: false,
     boardCache: null,
     boardAt: 0,
     boardLoading: false,
@@ -45,18 +59,190 @@
 
   App.net = NET;
 
+  /* ------------------------------------------------------------
+     Google identity (OAuth 2.0 token client + userinfo)
+     ------------------------------------------------------------ */
+
+  const AUTH = { sub: null, email: '', name: '', picture: '', exp: 0, token: '', out: false };
+
+  function persistAuth() {
+    // Profile is persisted; the access token itself never is — it is
+    // renewed silently (or re-requested on sign-in) whenever needed.
+    try {
+      localStorage.setItem(AUTH_KEY, JSON.stringify({
+        sub: AUTH.sub, email: AUTH.email, name: AUTH.name, picture: AUTH.picture, exp: AUTH.exp, out: AUTH.out
+      }));
+    } catch (err) { /* storage can be blocked */ }
+  }
+  function restoreAuth() {
+    try {
+      const raw = localStorage.getItem(AUTH_KEY);
+      if (!raw) return;
+      const a = JSON.parse(raw);
+      if (a && typeof a === 'object') {
+        AUTH.sub = ID_RE.test(String(a.sub || '')) ? String(a.sub) : null;
+        AUTH.email = String(a.email || '').slice(0, 80);
+        AUTH.name = String(a.name || '').slice(0, 60);
+        AUTH.picture = /^https:\/\//.test(String(a.picture || '')) ? String(a.picture) : '';
+        AUTH.exp = Number(a.exp) || 0;
+        AUTH.out = a.out === true;
+        AUTH.token = ''; // tokens never persist; they are renewed silently or on sign-in
+      }
+    } catch (err) { /* corrupted auth blob is ignored */ }
+  }
+  restoreAuth();
+
+  function signedIn() { return !!(AUTH.sub && clientId() && !AUTH.out); }
+  function tokenValid() { return !!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000); }
+
+  let tokenClient = null;
+  let pendingTokenCb = null;
+
+  function withGis(cb) {
+    if (window.google && window.google.accounts && window.google.accounts.oauth2) { cb(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.defer = true;
+    s.onload = () => cb();
+    s.onerror = () => { NET.authBusy = false; if (pendingTokenCb) { const f = pendingTokenCb; pendingTokenCb = null; f(false); } };
+    document.head.appendChild(s);
+  }
+
+  function ensureTokenClient() {
+    withGis(() => {
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        NET.authBusy = false;
+        if (pendingTokenCb) { const f = pendingTokenCb; pendingTokenCb = null; f(false); }
+        return;
+      }
+      if (!tokenClient) {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId(),
+          scope: 'openid email profile',
+          callback: onTokenResponse
+        });
+      }
+      if (pendingTokenCb) {
+        const f = pendingTokenCb;
+        try {
+          // Keep pendingTokenCb set — onTokenResponse consumes it when the
+          // access token arrives (the GIS callback is asynchronous).
+          tokenClient.requestAccessToken({ prompt: f.interactive ? 'select_account' : '' });
+        } catch (err) {
+          pendingTokenCb = null;
+          NET.authBusy = false;
+          f(false);
+        }
+      }
+    });
+  }
+
+  function onTokenResponse(resp) {
+    const cb = pendingTokenCb;
+    pendingTokenCb = null;
+    if (!resp || !resp.access_token) {
+      // Renewal refused (session gone): drop the stale token and park
+      // uploads until the player clicks sign-in again.
+      AUTH.token = '';
+      AUTH.exp = 0;
+      persistAuth();
+      NET.renewFailed = true;
+      NET.authBusy = false;
+      if (cb) cb(false);
+      return;
+    }
+    AUTH.token = resp.access_token;
+    AUTH.exp = Date.now() + (Number(resp.expires_in) || 3500) * 1000;
+    fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${AUTH.token}` } })
+      .then((r) => r.json())
+      .then((info) => {
+        if (!info || !info.sub) throw new Error('userinfo');
+        AUTH.sub = String(info.sub);
+        AUTH.email = String(info.email || '').slice(0, 80);
+        AUTH.name = String(info.name || '').slice(0, 60);
+        AUTH.picture = /^https:\/\//.test(String(info.picture || '')) ? String(info.picture) : '';
+        persistAuth();
+        bindIdentity();
+        NET.renewFailed = false;
+        NET.authBusy = false;
+        if (cb) cb(true);
+      })
+      .catch(() => {
+        NET.renewFailed = true;
+        NET.authBusy = false;
+        if (cb) cb(false);
+      });
+  }
+
+  // interactive=true pops the Google chooser; false tries a silent renewal.
+  function requestToken(interactive, cb) {
+    if (!clientId()) { cb(false); return; }
+    if (NET.authBusy) { cb(false); return; }
+    NET.authBusy = true;
+    pendingTokenCb = Object.assign(function (ok) { cb(ok); }, { interactive });
+    ensureTokenClient();
+  }
+
+  function bindIdentity() {
+    const st = C.state;
+    st.net = st.net || { name: '', sync: true };
+    if (AUTH.sub && st.net.id !== AUTH.sub) {
+      st.net.id = AUTH.sub;
+      saveNow();
+    }
+  }
+
+  function signIn() {
+    if (!clientId()) {
+      showToast('info', 'Sign-in not linked yet', 'The guild keeper needs to add a Google OAuth client ID first (see README).');
+      if (NET.render) NET.render();
+      return;
+    }
+    requestToken(true, (ok) => {
+      if (ok) {
+        AUTH.out = false;
+        persistAuth();
+        showToast('sparkle', 'Signed in', `Welcome, ${AUTH.name || AUTH.email}. Only your Google account can update your score now.`);
+        submit(true);
+      } else {
+        showToast('info', 'Sign-in did not finish', 'Google sign-in was closed or blocked. Try the trophy button again.');
+      }
+      if (NET.render) NET.render();
+    });
+  }
+
+  function signOut() {
+    try {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2 && AUTH.token) {
+        window.google.accounts.oauth2.revoke(AUTH.token, () => {});
+      }
+    } catch (err) { /* revocation is best-effort */ }
+    AUTH.token = '';
+    AUTH.exp = 0;
+    AUTH.out = true; // stay signed out until the player explicitly signs back in
+    persistAuth();
+    NET.lastSynced = 0;
+    showToast('info', 'Signed out', 'Your progress stays on this device; your board row keeps waiting for you.');
+    if (NET.render) NET.render();
+  }
+
+  /* ------------------------------------------------------------
+     Score digest & upload
+     ------------------------------------------------------------ */
+
   function endpoint() { return String(NET.endpointUrl || '').trim(); }
 
   function playerName() {
     const st = C.state;
     const n = String((st.net && st.net.name) || '').trim();
-    return (n || 'Nameless Guild').slice(0, NAME_MAX);
+    return (n || (signedIn() && AUTH.name ? AUTH.name : 'Nameless Guild')).slice(0, NAME_MAX);
   }
 
-  function myId() {
+  function localId() {
     const st = C.state;
-    if (!st.net || !/^[a-z0-9]{6,16}$/.test(String(st.net.id || ''))) {
-      st.net = st.net || { name: '', sync: true };
+    st.net = st.net || { name: '', sync: true };
+    if (!ID_RE.test(String(st.net.id || ''))) {
       let id = '';
       const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
       for (let i = 0; i < 10; i++) id += chars[Math.floor(Math.random() * chars.length)];
@@ -84,7 +270,7 @@
     let totalLevel = 0;
     SKILL_ORDER.forEach((id) => { totalLevel += skills[id]; });
     return {
-      id: myId(),
+      id: signedIn() ? AUTH.sub : localId(),
       name: playerName(),
       totalLevel,
       combatRank: M.combatRank(st),
@@ -106,9 +292,17 @@
     if (!url) return false;
     const st = C.state;
     if (!st.net || st.net.sync === false) return false;
+    if (!signedIn()) return false; // uploads require a verified Google identity
     const now = Date.now();
     if (!force && now - NET.lastSubmit < SUBMIT_MIN_MS) return false;
     if (!force && NET.lastSig !== null && signature(digest()) === NET.lastSig && now - NET.lastSubmit < HEARTBEAT_MS) return false;
+
+    if (!tokenValid()) {
+      if (reason === 'unload' || NET.renewFailed || NET.authBusy) return false;
+      const ok = await new Promise((res) => requestToken(false, res));
+      if (!ok || !tokenValid()) return false;
+    }
+
     NET.lastSubmit = now;
     NET.syncing = true;
     try {
@@ -116,7 +310,7 @@
         method: 'POST',
         mode: 'cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action: 'submit', v: 1 }, digest())),
+        body: JSON.stringify(Object.assign({ action: 'submit', v: 2, token: AUTH.token }, digest())),
         keepalive: reason === 'unload'
       });
       NET.lastSynced = now;
@@ -134,9 +328,10 @@
   // Called from the 200ms game loop: uploads when something changed (throttled),
   // or as a slow heartbeat so "last seen" stays fresh.
   function tick() {
-    if (!endpoint()) return;
+    if (!endpoint() || !signedIn()) return;
     const st = C.state;
     if (!st.net || st.net.sync === false) return;
+    if (NET.renewFailed && !tokenValid()) return; // wait for an explicit sign-in click
     const now = Date.now();
     if (now - NET.lastSubmit < SUBMIT_MIN_MS) return;
     const sig = signature(digest());
@@ -212,22 +407,21 @@
     const input = $('#net-name-input');
     if (!input) return;
     const value = String(input.value || '').trim().slice(0, NAME_MAX);
-    C.state.net = C.state.net || { id: myId(), sync: true };
+    C.state.net = C.state.net || { id: localId(), sync: true };
     C.state.net.name = value;
     saveNow();
-    showToast('sparkle', 'Guild name saved', value ? `The board now knows you as “${value}”.` : 'Showing as “Nameless Guild” until you pick a name.');
+    showToast('sparkle', 'Guild name saved', value ? `The board now knows you as “${value}”.` : 'Showing your Google name (or “Nameless Guild”).');
     sfxAndRender();
-    submit(true);
+    if (signedIn()) submit(true);
   }
 
   function toggleSync() {
     const st = C.state;
-    st.net = st.net || { id: myId(), name: '', sync: true };
+    st.net = st.net || { id: localId(), name: '', sync: true };
     st.net.sync = !(st.net.sync !== false);
     saveNow();
     if (st.net.sync) {
-      showToast('sparkle', 'Leaderboard syncing on', 'Your progress will appear on the global board.');
-      submit(true);
+      showToast('sparkle', 'Leaderboard syncing on', signedIn() ? 'Your progress will appear on the global board.' : 'Sign in with Google to start uploading.');
     } else {
       showToast('info', 'Leaderboard syncing off', 'Your progress stays on this device only.');
     }
@@ -262,16 +456,41 @@
       <span class="board-stat"><b>${fmt(num(row.goldEarned))}</b><small>gold</small></span>
       <span class="board-when">${esc(agoText(row.updated))}</span>
     </li>`;
-    function num(v) { return Math.max(0, Math.floor(Number(v) || 0)); }
+    function num(v) { return Math.max(0, Math.floor(Number(v)) || 0); }
+  }
+
+  function authCardHtml() {
+    if (!clientId()) {
+      return `<div class="board-auth is-unlinked">
+        <span class="board-auth-icon">${icon('info')}</span>
+        <div><strong>Sign-in not linked yet</strong>
+        <span>The keeper needs to add a Google OAuth client ID (see README) before progress can be uploaded.</span></div>
+      </div>`;
+    }
+    if (signedIn()) {
+      const avatar = AUTH.picture ? `<img class="board-avatar" src="${esc(AUTH.picture)}" alt="" width="38" height="38" referrerpolicy="no-referrer">` : `<span class="board-avatar board-avatar-fallback">${icon('check')}</span>`;
+      return `<div class="board-auth is-signed-in">
+        ${avatar}
+        <div><strong>${esc(AUTH.name || 'Google account')}</strong><span>${esc(AUTH.email)}</span></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="net-sign-out">Sign out</button>
+      </div>`;
+    }
+    return `<div class="board-auth">
+      <span class="board-auth-icon">${icon('pack')}</span>
+      <div><strong>Claim your score</strong>
+      <span>Sign in so only your Google account can update this guild's row — nobody can type their way onto your progress.</span></div>
+      <button class="btn btn-primary btn-sm" type="button" data-action="net-sign-in">${icon('sparkle')} Sign in with Google</button>
+    </div>`;
   }
 
   function boardView() {
     const st = C.state;
     const syncing = st.net && st.net.sync !== false;
+    const canSync = syncing && signedIn();
     const rows = NET.boardCache ? sortedBoard(NET.boardCache).slice(0, BOARD_MAX) : null;
-    const meId = st.net && st.net.id;
+    const meId = signedIn() ? AUTH.sub : (st.net && st.net.id);
     const allRows = NET.boardCache ? sortedBoard(NET.boardCache) : [];
-    const myPlace = allRows.findIndex((r) => String(r.id) === String(meId)) + 1;
+    const myPlace = meId ? allRows.findIndex((r) => String(r.id) === String(meId)) + 1 : 0;
 
     let listHtml;
     if (!endpoint()) {
@@ -284,7 +503,7 @@
         <p>The guild keeper's Sheet didn't answer. It will retry next time you open this page.</p>
         <button class="btn btn-ghost btn-sm" type="button" data-action="net-refresh">${icon('clock')} Try again</button></div></div>`;
     } else if (!rows || rows.length === 0) {
-      listHtml = `<div class="board-empty">${icon('sparkle')}<div><strong>No scores yet.</strong><p>Be the first name on the board — keep playing and your progress uploads on its own.</p></div></div>`;
+      listHtml = `<div class="board-empty">${icon('sparkle')}<div><strong>No scores yet.</strong><p>Sign in, keep playing, and your guild will be the first name on the board.</p></div></div>`;
     } else {
       listHtml = `<ol class="board-rows">${rows.map((row, i) => boardRowHtml(row, i + 1, String(row.id) === String(meId))).join('')}</ol>`;
     }
@@ -298,7 +517,7 @@
         </div>
         <div class="skill-level-card board-summary-card">
           <div class="inv-totals" aria-label="Your board entry">
-            <div><span>Your place</span><strong>${myPlace ? `#${myPlace}` : syncing ? '…' : '—'}</strong></div>
+            <div><span>Your place</span><strong>${myPlace ? `#${myPlace}` : canSync ? '…' : '—'}</strong></div>
             <div><span>Total level</span><strong>${fmt(myDigestLevel())}</strong></div>
             <div><span>Combat rank</span><strong>${fmt(M.combatRank(st))}</strong></div>
             <div><span>Kills</span><strong>${fmt(st.stats.kills)}</strong></div>
@@ -318,23 +537,24 @@
 
         <section class="panel board-side" aria-labelledby="board-side-title">
           <div class="panel-heading"><h3 id="board-side-title">Your entry</h3></div>
-          <div class="board-sync ${syncing ? 'is-on' : 'is-off'}">
+          ${authCardHtml()}
+          <div class="board-sync ${canSync ? 'is-on' : 'is-off'}">
             <span class="board-sync-dot" aria-hidden="true"></span>
             <div>
-              <strong>${syncing ? 'Syncing on' : 'Syncing off'}</strong>
+              <strong>${canSync ? 'Syncing on' : syncing ? 'Waiting for sign-in' : 'Syncing off'}</strong>
               <span data-net-synced>${syncedText()}</span>
             </div>
-            <button class="btn ${syncing ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-action="net-toggle-sync" aria-pressed="${syncing}">${syncing ? 'Pause syncing' : 'Join the board'}</button>
+            <button class="btn ${canSync ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-action="net-toggle-sync" aria-pressed="${canSync}">${canSync ? 'Pause syncing' : syncing ? 'Turn syncing on' : 'Turn syncing on'}</button>
           </div>
           <div class="board-name">
             <label for="net-name-input">Guild name on the board</label>
             <div class="board-name-row">
-              <input id="net-name-input" class="board-input" type="text" maxlength="${NAME_MAX}" value="${esc(String(st.net.name || ''))}" placeholder="Nameless Guild" autocomplete="off">
+              <input id="net-name-input" class="board-input" type="text" maxlength="${NAME_MAX}" value="${esc(String(st.net.name || ''))}" placeholder="${esc(playerName())}" autocomplete="off">
               <button class="btn btn-gold btn-sm" type="button" data-action="net-save-name">${icon('check')} Save</button>
             </div>
-            <small>Up to ${NAME_MAX} letters. Scores carry a random ID, not your Google or IP details.</small>
+            <small>Up to ${NAME_MAX} letters. Your row is locked to your Google account — scores upload only with a verified sign-in.</small>
           </div>
-          <p class="board-tip">${icon('info')} While syncing is on, your progress uploads automatically about once a minute while you play, plus whenever you return from being away. The board ranks guilds by total gathering level, then combat rank.</p>
+          <p class="board-tip">${icon('info')} While signed in and syncing, your progress uploads automatically about once a minute while you play, plus whenever you return from being away. Local saves stay in this browser either way.</p>
         </section>
       </div>
     </div>`;
@@ -349,6 +569,9 @@
 
   function syncedText() {
     if (!endpoint()) return 'Board not linked yet';
+    if (!clientId()) return 'Google sign-in not linked yet';
+    if (!signedIn()) return 'Sign in with Google to sync';
+    if (!tokenValid() && !AUTH.token) return NET.renewFailed ? 'Session expired — sign in again' : 'Renewing sign-in…';
     if (!NET.lastSynced) return NET.lastError ? 'Not uploaded yet — will retry' : 'Will upload as you play';
     return `Last upload ${agoText(new Date(NET.lastSynced).toISOString())}`;
   }
@@ -360,10 +583,17 @@
   NET.refresh = refreshBoard;
   NET.saveName = saveName;
   NET.toggleSync = toggleSync;
+  NET.signIn = signIn;
+  NET.signOut = signOut;
+  NET.signedIn = signedIn;
+  NET.authState = () => ({ sub: AUTH.sub, email: AUTH.email, name: AUTH.name, exp: AUTH.exp, hasToken: !!AUTH.token, renewFailed: NET.renewFailed, out: AUTH.out });
+  NET.restoreAuth = restoreAuth;
   NET.setEndpoint = (url) => { NET.endpointUrl = String(url || '').trim(); NET.boardCache = null; NET.boardAt = 0; };
+  NET.setClientId = (id) => { NET.clientIdOverride = String(id || '').trim(); };
   NET.boardView = boardView;
   NET.syncedText = syncedText;
   NET.testFeed = (rows) => { NET.boardCache = rows; NET.boardAt = Date.now(); if (NET.render && C.route === 'leaderboard') NET.render(); };
+  NET._auth = AUTH; // exposed for automated checks only
 
   Object.assign(V, { boardView });
 })();
