@@ -74,6 +74,8 @@
 
   const AUTH = { mode: null, id: null, sub: null, email: '', name: '', picture: '', exp: 0, token: '', out: false };
 
+  const OAUTH_STATE_KEY = 'mossword-oauth-state';
+
   function persistAuth() {
     // Email sessions and short-lived Google tokens are both persisted
     // (remember-me); both are revocable / expire server-side.
@@ -725,6 +727,7 @@
   NET.saveName = saveName;
   NET.toggleSync = toggleSync;
   NET.signIn = signIn;
+  NET.handleGoogleRedirect = handleGoogleRedirect;
   NET.signOut = signOut;
   NET.registerAccount = registerAccount;
   NET.loginAccount = loginAccount;
