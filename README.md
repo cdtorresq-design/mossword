@@ -101,7 +101,7 @@ The account system lives in your Google Sheet — GitHub Pages itself can't stor
 
 That's it — email registration and sign-in now work with no further setup.
 
-**Optional — the Google sign-in button:** create an OAuth 2.0 Client ID (*Web application*) at [console.cloud.google.com](https://console.cloud.google.com/) with *Authorized JavaScript origins* `https://cdtorresq-design.github.io` (plus `http://127.0.0.1:4173` for local testing), and paste the client ID into `OAUTH_CLIENT_ID` in both `game-net.js` and `Code.gs`, then re-deploy the script (new version). Without it, the gate simply shows only the email form.
+**Optional — the Google sign-in button:** already configured and published (client "Mossword Web" in the `Mossword` Cloud project, app in production). Google sign-in uses a full-page redirect flow (no popups), works for any Google account, and lands on the same row if the player registered with their Gmail address.
 
 Note the board still can't stop a signed-in player from *playing badly on purpose* — it guarantees each row is written only by its own account.
 
