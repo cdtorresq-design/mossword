@@ -154,10 +154,11 @@ a { color: var(--moss-bright); }
 }
 .nav-btn svg { width: 19px; height: 19px; flex-shrink: 0; }
 .nav-btn:hover { color: var(--text); background: rgba(168, 217, 119, 0.08); }
-.nav-btn.is-active { color: var(--moss-bright); background: rgba(168, 217, 119, 0.1); border-color: rgba(168, 217, 119, 0.18); }
-.nav-btn:not(.nav-pickaxe).is-active {
+/* The one bright fill belongs to the current route only — the Mining
+   pickaxe is a normal tab whenever it isn't the active one. */
+.nav-btn.is-active {
   color: var(--moss-bright);
-  background: linear-gradient(180deg, rgba(168, 217, 119, 0.22), rgba(168, 217, 119, 0.1));
+  background: linear-gradient(180deg, rgba(168, 217, 119, 0.24), rgba(168, 217, 119, 0.1));
   border-color: rgba(168, 217, 119, 0.42);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.22);
 }
@@ -166,16 +167,14 @@ a { color: var(--moss-bright); }
   background: var(--moss-bright); transform: translateX(-50%); box-shadow: 0 0 10px var(--moss-bright);
 }
 
-.nav-pickaxe {
-  color: #0b1d12; font-weight: 800;
-  padding: 9px 19px 9px 15px;
-  background: linear-gradient(135deg, #c7ef96 0%, #92cc69 55%, #6fae5b 100%);
-  border-color: rgba(226, 250, 197, 0.55);
-  box-shadow: 0 8px 22px rgba(111, 174, 91, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+.nav-pickaxe svg { width: 21px; height: 21px; }
+.nav-pickaxe.is-active {
+  color: #06120a; font-weight: 800;
+  background: linear-gradient(135deg, #e1ffba 0%, #aee182 55%, #85c36d 100%);
+  border-color: #e9ffc8;
+  box-shadow: 0 0 0 2px rgba(210, 245, 162, 0.24), 0 10px 28px rgba(111, 174, 91, 0.5);
 }
-.nav-pickaxe svg { width: 23px; height: 23px; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28)); }
-.nav-pickaxe:hover { color: #07150c; background: linear-gradient(135deg, #d9f8af 0%, #a5db7b 55%, #7ebc68 100%); transform: translateY(-1px); box-shadow: 0 11px 26px rgba(111, 174, 91, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-.nav-pickaxe.is-active { color: #06120a; background: linear-gradient(135deg, #e1ffba 0%, #aee182 55%, #85c36d 100%); border-color: #e9ffc8; box-shadow: 0 0 0 2px rgba(210, 245, 162, 0.24), 0 10px 28px rgba(111, 174, 91, 0.5); }
+.nav-pickaxe.is-active svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28)); }
 
 
 .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -780,6 +779,15 @@ a { color: var(--moss-bright); }
 .skill-layout[data-skill="butcher"] { --accent: #f0906f; }
 .skill-layout[data-skill="hunting"] { --accent: #e8c472; }
 .skill-layout[data-skill="smithing"] { --accent: #f2a65e; }
+/* Completed-interval pulse on the running-task banner */
+.task-banner.is-tick { animation: banner-flash .65s ease; }
+.task-banner.is-tick .task-banner-icon { animation: banner-pop .65s ease; }
+.task-banner.is-tick .progress > span { animation: bar-flash .65s ease; }
+.task-banner.is-tick .clock-row strong { animation: none; }
+
+/* Cooking accents */
+.skill-card[data-skill="cooking"] { --accent: #f2695c; }
+.skill-layout[data-skill="cooking"] { --accent: #f2695c; }
 .stage-chip.is-live { color: #0b1d12; background: linear-gradient(135deg, #d2f5a2, #92cc69); border-color: rgba(226, 250, 197, 0.6); display: inline-flex; align-items: center; gap: 5px; letter-spacing: 0.06em; }
 .stage-chip.is-live svg { width: 12px; height: 12px; }
 .stage-chip.is-live [data-clock="text"] { font-variant-numeric: tabular-nums; }
@@ -806,6 +814,12 @@ a { color: var(--moss-bright); }
     radial-gradient(380px 300px at 50% 46%, rgba(207, 230, 168, 0.16), transparent 68%),
     radial-gradient(700px 300px at 50% 108%, rgba(26, 72, 56, 0.42), transparent 70%),
     linear-gradient(180deg, #07160f 0%, #0b2119 55%, #07140e 100%);
+}
+.stage-scene.scene-cooking {
+  background:
+    radial-gradient(360px 300px at 50% 56%, rgba(255, 141, 77, 0.16), transparent 68%),
+    radial-gradient(700px 300px at 50% 110%, rgba(92, 44, 28, 0.42), transparent 70%),
+    linear-gradient(180deg, #0c1510 0%, #1d150f 55%, #09130e 100%);
 }
 .idle-orb-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; }
 .idle-orb-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint); background: rgba(3, 12, 7, 0.5); border: 1px solid rgba(168, 217, 119, 0.12); }
@@ -1082,6 +1096,58 @@ button.equip-slot.is-filled:hover { background: linear-gradient(140deg, color-mi
   .board-stat b { font-size: 0.8rem; }
 }
 
+/* Source-goods requirements for processing skills (Butcher, Cooking, Smithing) */
+.input-req { margin-top: 12px; padding: 10px 11px 9px; border-radius: 11px; background: rgba(3, 12, 7, 0.4); border: 1px solid rgba(168, 217, 119, 0.12); display: flex; flex-direction: column; gap: 6px; }
+.input-req-row { display: flex; align-items: center; gap: 9px; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.input-req-row strong { color: var(--text); font-weight: 800; }
+.input-req-row.is-short strong { color: #ffb1a3; }
+.input-req-icon { width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center; color: var(--moss-bright); background: rgba(168, 217, 119, 0.08); border: 1px solid rgba(168, 217, 119, 0.14); }
+.input-req-icon svg { width: 15px; height: 15px; }
+.input-req small { font-size: 0.68rem; color: var(--faint); line-height: 1.45; }
+
+/* Board cloud-save card */
+.board-cloud { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(3, 12, 7, 0.3); border: 1px solid rgba(168, 217, 119, 0.12); margin-top: 10px; }
+.board-cloud > div { flex: 1; min-width: 0; }
+.board-cloud strong { display: block; font-size: 0.84rem; font-weight: 800; }
+.board-cloud span { font-size: 0.68rem; color: var(--muted); font-weight: 600; }
+.cloud-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
+.cloud-compare div { padding: 10px 12px; border-radius: 11px; background: rgba(3, 12, 7, 0.36); border: 1px solid rgba(168, 217, 119, 0.12); }
+.cloud-compare span { display: block; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
+.cloud-compare strong { font-size: 0.9rem; font-weight: 800; color: var(--text); }
+
+/* ============================================================
+   Login gate
+   ============================================================ */
+
+body.is-gated .topbar, body.is-gated #view { display: none; }
+body.is-gated { overflow: hidden; }
+.gate-root {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; padding: 22px;
+  background:
+    radial-gradient(900px 620px at 50% 26%, rgba(52, 110, 74, 0.4), transparent 70%),
+    radial-gradient(600px 400px at 20% 90%, rgba(232, 196, 114, 0.08), transparent 70%),
+    linear-gradient(180deg, #05100a, #030b07);
+}
+.gate-root[hidden] { display: none; }
+.gate-card {
+  width: min(470px, 100%); max-height: 92vh; overflow-y: auto;
+  padding: 34px 30px 26px; border-radius: 22px; text-align: center;
+  background: rgba(8, 24, 16, 0.78); border: 1px solid rgba(168, 217, 119, 0.18);
+  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  animation: gate-in .5s cubic-bezier(.2, .9, .3, 1.1);
+}
+.gate-mark { width: 66px; height: 66px; margin: 0 auto 14px; border-radius: 18px; display: grid; place-items: center; color: var(--moss-bright); background: rgba(168, 217, 119, 0.1); border: 1px solid rgba(168, 217, 119, 0.22); box-shadow: 0 0 34px rgba(168, 217, 119, 0.16); }
+.gate-mark svg { width: 36px; height: 36px; }
+.gate-card h1 { font-family: var(--serif); font-size: clamp(1.45rem, 4vw, 1.7rem); font-weight: 700; }
+.gate-card h1 em { font-style: normal; color: var(--moss-bright); }
+.gate-card p { color: var(--muted); font-size: 0.86rem; line-height: 1.62; margin-top: 10px; }
+.gate-card code { font-size: 0.74rem; color: var(--moss-bright); background: rgba(2, 10, 6, 0.55); padding: 1px 6px; border-radius: 6px; }
+.gate-btn { margin-top: 20px; width: 100%; justify-content: center; padding: 13px 18px; font-size: 0.98rem; border-radius: 13px; }
+.gate-status { margin-top: 12px; font-size: 0.75rem; color: var(--faint); min-height: 1.3em; font-weight: 600; }
+.gate-note { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(168, 217, 119, 0.1); font-size: 0.72rem; color: var(--faint); line-height: 1.55; }
+
 /* ============================================================
    Keyframes
    ============================================================ */
@@ -1116,6 +1182,10 @@ button.equip-slot.is-filled:hover { background: linear-gradient(140deg, color-mi
 @keyframes foe-hit { 0% { transform: translate(0, 0); } 30% { transform: translate(-6px, 3px) scale(.96); filter: brightness(1.5); } 60% { transform: translate(5px, -2px) scale(1.02); } 100% { transform: translate(0, 0); } }
 @keyframes foe-respawn { 0% { opacity: 0; transform: translateY(12px) scale(.8); } 65% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes player-hit { 0% { transform: translate(0, 0); } 30% { transform: translate(-5px, 1px); } 60% { transform: translate(4px, -1px); } 100% { transform: translate(0, 0); } }
+@keyframes banner-flash { 0% { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.05); border-color: rgba(168, 217, 119, 0.24); } 30% { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(210, 245, 162, 0.35), 0 0 26px rgba(168, 217, 119, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05); border-color: rgba(210, 245, 162, 0.7); } 100% { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.05); border-color: rgba(168, 217, 119, 0.24); } }
+@keyframes banner-pop { 0% { transform: scale(1) rotate(0deg); } 35% { transform: scale(1.16) rotate(-5deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes bar-flash { 0% { filter: brightness(1); } 30% { filter: brightness(1.8) saturate(1.2); } 100% { filter: brightness(1); } }
+@keyframes gate-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 /* ============================================================
    Responsive

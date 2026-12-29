@@ -27,16 +27,18 @@
  * accepted only when the token's account (sub) matches the claimed
  * row id. Scores cannot be updated without the player's own Google
  * sign-in, so nobody can type their way onto someone else's row.
+ * Cloud saves ("save" column) can only be READ back with a fresh
+ * token for the same account.
  *
  * The Sheet keeps ONE row per player (updated in place):
  *   id | email | name | totalLevel | combatRank | kills | goldEarned
- *   | items | skills | styles | updated
- * The email column is for the sheet owner only — it is never returned
- * by the public board.
+ *   | items | skills | styles | updated | save
+ * The email and save columns are for the sheet owner / the owning
+ * player only — neither is returned by the public board.
  */
 
 var SHEET_NAME = 'scores';
-var COLUMNS = ['id', 'email', 'name', 'totalLevel', 'combatRank', 'kills', 'goldEarned', 'items', 'skills', 'styles', 'updated'];
+var COLUMNS = ['id', 'email', 'name', 'totalLevel', 'combatRank', 'kills', 'goldEarned', 'items', 'skills', 'styles', 'updated', 'save'];
 
 /* Optional but recommended: the OAuth Web client ID from step 5.
    When set, tokens minted for other apps are rejected. */
@@ -50,22 +52,43 @@ function sheet_() {
     sh.appendRow(COLUMNS);
     sh.setFrozenRows(1);
   }
+  ensureColumns_(sh);
   return sh;
+}
+
+/* Older deployments may predate newer columns (e.g. "save"); add any
+   missing headers so writes never break. */
+function ensureColumns_(sh) {
+  var last = Math.max(sh.getLastColumn(), 1);
+  var header = sh.getRange(1, 1, 1, last).getValues()[0];
+  COLUMNS.forEach(function (col) {
+    if (header.indexOf(col) < 0) {
+      last += 1;
+      sh.insertColumnAfter(last - 1);
+      sh.getRange(1, last).setValue(col);
+      header.push(col);
+    }
+  });
 }
 
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/* GET → the public board. Also JSONP: ?action=board&callback=mwBoardX */
+/* GET
+   ?action=board                → the public board (also JSONP via &callback=)
+   ?action=load&id&token        → your own cloud save (token-verified) */
 function doGet(e) {
+  var params = (e && e.parameter) || {};
+  if (params.action === 'load') return loadSave_(params);
+
   var sh = sheet_();
   var values = sh.getDataRange().getValues();
   var header = values.shift();
   var board = values.map(function (row) {
     var o = {};
     header.forEach(function (h, i) {
-      if (h === 'email') return; // never expose emails publicly
+      if (h === 'email' || h === 'save') return; // private columns
       o[h] = row[i];
     });
     o.skills = parseJson_(o.skills, {});
@@ -76,7 +99,7 @@ function doGet(e) {
     return o;
   });
   var payload = { ok: true, board: board };
-  var cb = e && e.parameter && e.parameter.callback;
+  var cb = params.callback;
   if (cb) {
     cb = String(cb).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 40);
     return ContentService.createTextOutput(cb + '(' + JSON.stringify(payload) + ');')
@@ -85,7 +108,43 @@ function doGet(e) {
   return out_(payload);
 }
 
-/* POST { action:'submit', token, id, name, ... } → verified upsert. */
+/* Return the caller's own cloud save. Requires a fresh Google token
+   whose account matches the requested id. */
+function loadSave_(params) {
+  var sh = sheet_();
+  var info = verifyGoogle_(params.token);
+  if (!info) return out_({ ok: false, error: 'unauthorized' });
+  var id = String(params.id || '');
+  if (!/^[A-Za-z0-9_-]{6,32}$/.test(id) || String(info.sub) !== id) {
+    return out_({ ok: false, error: 'identity mismatch' });
+  }
+  var values = sh.getDataRange().getValues();
+  var header = values.shift();
+  var idCol = header.indexOf('id');
+  var saveCol = header.indexOf('save');
+  var updatedCol = header.indexOf('updated');
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][idCol]) === id) {
+      var save = saveCol >= 0 ? String(values[i][saveCol] || '') : '';
+      var updated = updatedCol >= 0 ? values[i][updatedCol] : '';
+      updated = updated instanceof Date ? updated.toISOString() : String(updated || '');
+      if (!save) return out_({ ok: true, save: '', updated: '' });
+      return jsonpable_({ ok: true, save: save.slice(0, 48000), updated: updated }, params.callback);
+    }
+  }
+  return jsonpable_({ ok: true, save: '', updated: '' }, params.callback);
+}
+
+function jsonpable_(payload, cb) {
+  if (cb) {
+    cb = String(cb).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 40);
+    return ContentService.createTextOutput(cb + '(' + JSON.stringify(payload) + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return out_(payload);
+}
+
+/* POST { action:'submit', token, id, name, ..., save } → verified upsert. */
 function doPost(e) {
   var sh = sheet_();
   try {
@@ -108,6 +167,7 @@ function doPost(e) {
         case 'skills': return JSON.stringify(sanitizeObj_(body.skills));
         case 'styles': return JSON.stringify(sanitizeObj_(body.styles));
         case 'updated': return new Date(Number(body.updated) || Date.now()).toISOString();
+        case 'save': return sanitizeSave_(body.save);
         default: return Math.max(0, Math.floor(Number(body[col]) || 0));
       }
     });
@@ -121,6 +181,15 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+/* Only accept well-formed Mossword saves, size-capped. */
+function sanitizeSave_(save) {
+  if (typeof save !== 'string') return '';
+  if (save.length < 2 || save.length > 48000) return '';
+  if (save.charAt(0) !== '{' || save.charAt(save.length - 1) !== '}') return '';
+  if (save.indexOf('"version":2') < 0 && save.indexOf('"version": 2') < 0) return '';
+  return save;
 }
 
 /* Verify a Google access token; returns {sub, email, ...} or null. */

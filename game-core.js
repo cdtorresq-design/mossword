@@ -23,13 +23,14 @@
 
   const ACTION_GERUND = {
     mining: 'mining', woodcutting: 'chopping', foraging: 'harvesting',
-    butcher: 'butchering', hunting: 'hunting', smithing: 'forging'
+    hunting: 'hunting', butcher: 'butchering', cooking: 'cooking', smithing: 'forging'
   };
   const ALL_FOUND = {
     mining: ['Every seam uncovered', 'You have unlocked all six ores. Keep leveling to grow your guild mastery.'],
     woodcutting: ['Every grove discovered', 'You have unlocked all six timbers. Keep leveling to grow your guild mastery.'],
     foraging: ['Every bloom gathered', 'You have unlocked all six herbs. Keep leveling to grow your guild mastery.'],
     butcher: ['Every cut mastered', 'You have unlocked all six cuts. Keep leveling to grow your guild mastery.'],
+    cooking: ['Every recipe mastered', 'You have unlocked all six meals. Keep leveling to grow your guild mastery.'],
     hunting: ['Every quarry tracked', 'You have unlocked all six trophies. Keep leveling to grow your guild mastery.'],
     smithing: ['Every metal tamed', 'You have unlocked all six bars. Keep leveling to grow your guild mastery.']
   };
@@ -296,6 +297,19 @@
      One action tick
      ------------------------------------------------------------ */
 
+  function inputNeeds(def, tier) {
+    if (!def.inputs || !def.inputs.length) return null;
+    const index = def.tiers.indexOf(tier);
+    if (index < 0) return null;
+    return def.inputs.map((inp) => {
+      const srcDef = SKILLS[inp.skillId];
+      const srcTier = srcDef && srcDef.tiers[index];
+      if (!srcDef || !srcTier) return null;
+      const have = state.skills[inp.skillId].resources[srcTier.id] || 0;
+      return { skillId: inp.skillId, tier: srcTier, name: srcTier.name, need: inp.ratio, have };
+    }).filter(Boolean);
+  }
+
   function performGatherTick(act, opts) {
     const skillId = act.skillId;
     const def = SKILLS[skillId];
@@ -304,6 +318,25 @@
     if (!tier || tier.req > s.level) {
       tier = bestUnlocked(skillId, s.level);
       act.tierId = tier.id;
+    }
+    // Processing skills (Butcher, Cooking, Smithing) consume raw goods from
+    // their source skill. Shortages park the task: it keeps running and
+    // resumes producing the moment the satchel is restocked.
+    const needs = inputNeeds(def, tier);
+    if (needs) {
+      const missing = needs.filter((n) => n.have < n.need);
+      if (missing.length > 0) {
+        return {
+          kind: 'gather', skillId, tierId: tier.id, tier, tierName: tier.name,
+          blocked: true, missing: missing.map((m) => ({ name: m.name, need: m.need, have: m.have })),
+          xpGain: 0, bonusXp: 0, yieldBase: 0, bonus: 0, totalItems: 0,
+          broke: false, isCrit: false, levels: 0, leveled: false, unlocked: [],
+          levelAfter: s.level, offline: !!(opts && opts.offline)
+        };
+      }
+      needs.forEach((n) => {
+        state.skills[n.skillId].resources[n.tier.id] = n.have - n.need;
+      });
     }
     const key = nodeKey(skillId, tier.id);
     let hp = ensureNodeHp(skillId, tier);
@@ -334,7 +367,8 @@
       kind: 'gather', skillId, tierId: tier.id, tier, tierName: tier.name,
       xpGain, bonusXp, yieldBase, bonus, totalItems, broke, isCrit,
       levels: levelResult.levels, leveled: levelResult.levels > 0,
-      unlocked: levelResult.unlocked, levelAfter: s.level, offline: !!(opts && opts.offline)
+      unlocked: levelResult.unlocked, levelAfter: s.level, offline: !!(opts && opts.offline),
+      consumed: needs ? needs.map((n) => ({ name: n.name, need: n.need })) : null
     };
   }
 

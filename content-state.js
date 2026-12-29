@@ -7,7 +7,7 @@
   const M = window.Mossword;
   const { SKILLS, ITEMS, POTIONS, FOES, FOE_BY_ID, STYLES, STYLE_ORDER, GEAR_SLOTS, GEAR_SLOTS: _g, EQUIP_SLOTS, POTION_ORDER } = M;
 
-  const SKILL_ORDER = ['mining', 'woodcutting', 'foraging', 'butcher', 'hunting', 'smithing'];
+  const SKILL_ORDER = ['mining', 'woodcutting', 'foraging', 'hunting', 'butcher', 'cooking', 'smithing'];
   const IDLE = { minMs: 3000, maxMs: 10000, offlineCapMs: 8 * 60 * 60 * 1000, combatHealThreshold: 0.5 };
   function rollInterval(kind) {
     // Every action currently gets a random interval between minMs and maxMs (hard cap: 10s).

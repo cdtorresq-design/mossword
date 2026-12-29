@@ -184,9 +184,37 @@
     </svg>`;
   }
 
+  function cookingScene() {
+    return `<svg class="scene-backdrop" viewBox="0 0 800 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="ck-glow" cx="50%" cy="52%" r="58%"><stop offset="0" stop-color="#ff9d5e" stop-opacity=".22"/><stop offset="1" stop-color="#08140e" stop-opacity="0"/></radialGradient>
+        <linearGradient id="ck-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1a12"/><stop offset="1" stop-color="#1c1710"/></linearGradient>
+        <linearGradient id="ck-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".14"/><stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/></linearGradient>
+      </defs>
+      <rect width="800" height="520" fill="url(#ck-sky)"/>
+      <rect width="800" height="520" fill="url(#ck-glow)"/>
+      <g opacity=".5" fill="#0d2117">
+        <path d="M0 84c120-26 260-30 400-14s280 24 400 10v-70H0Z"/>
+        <path d="M0 150c150-18 300-16 460-2s220 14 340 6v-40c-140 10-280 8-420-6S120 96 0 106Z"/>
+      </g>
+      <g opacity=".55" fill="#163223">
+        <path d="M40 120c30-6 60-4 90 4-30 6-60 6-90-4Zm640 20c30-8 64-8 96 0-32 8-64 8-96 0Zm-180-40c24-4 48-2 70 4-24 6-48 4-70-4Z"/>
+        <path d="M120 60h180v12H120zM520 44h220v10H520z"/>
+      </g>
+      <g opacity=".8" fill="#ff8d4d">
+        <path d="M356 462c8-16 26-22 44-18-10 8-14 16-12 26-12-4-24-6-32-8Z"/>
+        <path d="M396 470c6-12 20-16 34-14-8 6-10 12-9 20-9-3-17-4-25-6Z"/>
+        <path d="M438 462c10-14 26-18 42-14-10 8-14 14-13 24-10-4-20-7-29-10Z"/>
+      </g>
+      <ellipse cx="400" cy="498" rx="150" ry="16" fill="#ff9d5e" opacity=".14"/>
+      <g opacity=".8" fill="#d2f5a2"><circle cx="130" cy="90" r="2.2"/><circle cx="256" cy="56" r="1.6"/><circle cx="556" cy="64" r="2.4"/><circle cx="688" cy="112" r="1.8"/><circle cx="470" cy="98" r="1.5"/><circle cx="320" cy="114" r="1.7"/></g>
+    </svg>`;
+  }
+
   M.sceneArt = function (kind) {
     if (kind === 'butcher') return butcherScene();
     if (kind === 'hunting') return huntingScene();
+    if (kind === 'cooking') return cookingScene();
     if (kind === 'smithing') return smithingScene();
     if (kind === 'combat') return combatScene();
     return baseScene(kind);

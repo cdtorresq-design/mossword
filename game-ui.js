@@ -17,6 +17,8 @@
   const syncChrome = V.syncChrome;
 
   let hiddenAt = 0;
+  let engineOn = false;
+  const engineTimers = [];
   const pendingUnlocks = [];
 
   /* ------------------------------------------------------------
@@ -186,6 +188,19 @@
     Object.keys(s.resources).forEach((tierId) => {
       const qty = s.resources[tierId] || 0;
       $$(`[data-owned="${tierId}"]`).forEach((el) => { el.textContent = fmt(qty); });
+    });
+    // Processing skills also show their source-satchel counts live.
+    $$('[data-input-own]').forEach((el) => {
+      const parts = el.dataset.inputOwn.split(':');
+      const src = C.state.skills[parts[0]];
+      if (src) el.textContent = fmt((src.resources && src.resources[parts[1]]) || 0);
+    });
+    $$('[data-input-row]').forEach((el) => {
+      const parts = el.dataset.inputRow.split(':');
+      const src = C.state.skills[parts[0]];
+      if (!src) return;
+      const have = (src.resources && src.resources[parts[1]]) || 0;
+      el.classList.toggle('is-short', have < (Number(el.dataset.inputNeed) || 0));
     });
   }
 
@@ -372,6 +387,9 @@
       const goldGain = results.reduce((s, r) => s + (r.goldGain || 0), 0);
       if (structural) renderPreservingScroll(); else syncLiveFromState(results[results.length - 1]);
       syncChrome(goldGain > 0);
+      pulseTaskBanner();
+      const blocked = results.find((r) => r.blocked);
+      if (blocked) blockedToast(blocked);
       if (!runtimeModalQuiet()) showToast('hourglass', `Caught up on ${results.length} idle actions`, summarizeCatchUp(results));
       flushUnlocks();
       return;
@@ -384,13 +402,21 @@
 
     if (structural) renderPreservingScroll();
 
-    // Sound + visual feedback (skipped quietly behind an open modal)
+    // Visual + audio feedback belongs to the skill that is actually being
+    // trained: a mining tick never animates the butcher's block you happen
+    // to be looking at. The task banner pulses instead.
     if (!modalQuiet) {
       if (r.kind === 'gather') {
-        if (r.broke) sfx('break'); else if (r.isCrit) sfx('crit'); else sfx('hit');
-        spawnGatherPopups(r);
-        if (!unlockedTier) playGatherFx(r);
-      } else {
+        if (r.blocked) {
+          blockedToast(r);
+        } else if (C.route === r.skillId) {
+          if (r.broke) sfx('break'); else if (r.isCrit) sfx('crit'); else sfx('hit');
+          spawnGatherPopups(r);
+          if (!unlockedTier) playGatherFx(r);
+        } else {
+          pulseTaskBanner();
+        }
+      } else if (C.route === 'combat') {
         if (r.defeated) sfx('error');
         else if (r.enemyDefeated) sfx('break');
         else if (r.crit) sfx('crit');
@@ -398,7 +424,11 @@
         if (r.potionUsed) sfx('potion');
         spawnCombatPopups(r);
         playCombatFx(r);
+      } else {
+        pulseTaskBanner();
       }
+    } else {
+      pulseTaskBanner();
     }
 
     syncLiveFromState(r, unlockedTier);
@@ -433,6 +463,28 @@
   }
 
   function runtimeModalQuiet() { return C.runtime.modalOpen; }
+
+  // Every completed interval pulses the running-task banner: a quick flash
+  // on the bar and a little hop from the task icon, wherever you are.
+  function pulseTaskBanner() {
+    const banner = $('.task-banner');
+    if (!banner) return;
+    banner.classList.remove('is-tick');
+    void banner.offsetWidth;
+    banner.classList.add('is-tick');
+    later(() => banner.classList.remove('is-tick'), 720);
+  }
+
+  const blockedToastAt = {};
+  function blockedToast(r) {
+    if (!r || !r.blocked || !r.missing || !r.missing.length) return;
+    const key = r.skillId;
+    const now = Date.now();
+    if (now - (blockedToastAt[key] || 0) < 30000) return;
+    blockedToastAt[key] = now;
+    const m = r.missing[0];
+    showToast('info', `Out of ${m.name}`, `Your ${SKILLS[r.skillId].name} task needs ${m.need} × ${m.name} per action. It keeps waiting and resumes the moment your satchel has more.`);
+  }
 
   function needsRerender(r) {
     // The camp overview shows live task, haul, XP and purse values, so refresh it on every tick.
@@ -985,6 +1037,7 @@
     if (e.target.closest('[data-sell-all]')) { e.preventDefault(); sellAll(); return; }
     if (e.target.closest('[data-reset-request]')) { e.preventDefault(); openResetConfirm(); return; }
     if (e.target.closest('[data-confirm-reset]')) { e.preventDefault(); resetProgress(); return; }
+    if (e.target.closest('[data-action="restore-cloud"]')) { e.preventDefault(); performCloudRestore(); return; }
     const closer = e.target.closest('[data-modal-close]');
     if (closer) { e.preventDefault(); closeModal(); }
   }
@@ -1020,6 +1073,7 @@
       case 'net-toggle-sync': if (App.net) App.net.toggleSync(); break;
       case 'net-sign-in': if (App.net) App.net.signIn(); break;
       case 'net-sign-out': if (App.net) App.net.signOut(); break;
+      case 'net-restore': openCloudRestoreModal(); break;
       default: break;
     }
   }
@@ -1094,11 +1148,85 @@
 
     C.setRoute(parseHash());
     bindGlobalEvents();
+    if (App.net) {
+      App.net.render = renderPreservingScroll;
+      App.net.onAuthChange = onAuthChange;
+    }
 
+    // The login gate: until the player signs in with Google, the camp stays
+    // closed and the idle engine doesn't even start.
+    if (App.net && App.net.gateActive()) {
+      showGate();
+      return;
+    }
+    startEngine();
+  }
+
+  /* ------------------------------------------------------------
+     Login gate
+     ------------------------------------------------------------ */
+
+  const BRAND_MARK = `<svg viewBox="0 0 48 48" fill="none">
+      <path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z" fill="#163a29" stroke="#7fbf6a" stroke-width="2"/>
+      <path d="M24 12c-6 3-10 8-12 14 4-2 8-3 12-3s8 1 12 3c-2-6-6-11-12-14Z" fill="#b9e68b"/>
+      <path d="M24 13v22" stroke="#e8f7cf" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M24 35c0 3-3 5-6 5 1-3 3-5 6-5Zm0 0c0 3 3 5 6 5-1-3-3-5-6-5Z" fill="#7fbf6a"/>
+    </svg>`;
+
+  function showGate() {
+    stopEngine();
+    saveNow();
+    const gate = document.getElementById('gate-root');
+    if (!gate) { startEngine(); return; }
+    document.body.classList.add('is-gated');
+    document.title = 'Sign in — Mossword';
+    const reason = App.net.gateReason();
+    const unlinked = reason === 'unlinked';
+    gate.hidden = false;
+    gate.innerHTML = `<div class="gate-card">
+      <span class="gate-mark" aria-hidden="true">${BRAND_MARK}</span>
+      <h1>Welcome to <em>Mossword</em></h1>
+      <p>${unlinked
+        ? 'The guild keeper has not linked Google sign-in yet, so the camp gate stays shut. Add an OAuth client ID in <code>game-net.js</code> (steps in the README) to open it.'
+        : 'Sign in with your Google account to enter the camp. Your progress is bound to your account: only you can update your leaderboard row, and a cloud save follows you to any device.'}</p>
+      ${unlinked ? '' : `<button class="btn btn-primary gate-btn" type="button" data-gate-sign-in>${icon('sparkle')} Sign in with Google</button>`}
+      <p class="gate-status" id="gate-status">${unlinked ? 'The gate reopens once sign-in is linked.' : 'Your browser save is safe either way — signing in adds the cloud copy.'}</p>
+      <p class="gate-note">Mossword keeps your progress in this browser. Signing in with Google additionally keeps a verified cloud save and your global leaderboard entry.</p>
+    </div>`;
+    gate.querySelectorAll('[data-gate-sign-in]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        const status = gate.querySelector('#gate-status');
+        if (status) status.textContent = 'Opening Google sign-in…';
+        App.net.signIn();
+        later(() => { if (btn.isConnected) btn.disabled = false; }, 1200);
+      });
+    });
+  }
+
+  function hideGate() {
+    const gate = document.getElementById('gate-root');
+    if (gate) { gate.hidden = true; gate.innerHTML = ''; }
+    document.body.classList.remove('is-gated');
+  }
+
+  function onAuthChange() {
+    if (App.net && App.net.gateActive()) { showGate(); return; }
+    if (!engineOn) startEngine();
+    else { renderRoute(); syncChrome(); }
+  }
+
+  /* ------------------------------------------------------------
+     Engine start/stop
+     ------------------------------------------------------------ */
+
+  function startEngine() {
+    if (engineOn) return;
+    engineOn = true;
+    hideGate();
     // Offline progress is resolved before the first paint so the page shows current numbers.
     const offline = C.applyOffline();
     if (offline) queueUnlocksFromOffline(offline);
-    if (App.net) App.net.render = renderPreservingScroll;
     renderRoute();
     syncChrome();
     if (!window.location.hash) {
@@ -1114,8 +1242,87 @@
       if (App.net) App.net.tick();
     }
 
-    setInterval(processAndHandle, 200);
-    setInterval(() => updateClocks(), 100);
+    engineTimers.push(setInterval(processAndHandle, 200));
+    engineTimers.push(setInterval(() => updateClocks(), 100));
+    if (App.net && App.net.cloudInfo) later(maybeOfferCloudRestore, 600);
+  }
+
+  function stopEngine() {
+    engineTimers.forEach((id) => clearInterval(id));
+    engineTimers.length = 0;
+    engineOn = false;
+  }
+
+  function maybeOfferCloudRestore() {
+    if (!App.net || typeof App.net.cloudInfo !== 'function') return;
+    App.net.cloudInfo((cloud) => {
+      if (!cloud || !cloud.save) return;
+      let parsed;
+      try { parsed = JSON.parse(cloud.save); } catch (err) { return; }
+      if (!parsed || parsed.version !== 2) return;
+      const localTime = C.state.lastSeen || 0;
+      const cloudTime = parsed.lastSeen || 0;
+      if (cloudTime <= localTime + 30000) return; // local progress is current or newer
+      openCloudRestoreModal();
+    });
+  }
+
+  function cloudRestoreModalHtml(cloudTime, localTime) {
+    const fmtT = (t) => (t ? `${C.formatDuration(Math.max(0, Date.now() - t))} ago` : 'unknown time');
+    return `<div class="modal-head">
+        <div><span class="eyebrow"><span class="dot"></span>Cloud save</span><h2 id="modal-title">Restore your guild?</h2></div>
+        <button class="modal-close" type="button" data-modal-close aria-label="Close restore dialog">${icon('close')}</button>
+      </div>
+      <div class="modal-body">
+        <p class="info-desc" style="font-size:.9rem">A cloud save bound to your Google account was found.</p>
+        <div class="cloud-compare">
+          <div><span>Cloud save</span><strong>${fmtT(cloudTime)}</strong></div>
+          <div><span>This device</span><strong>${fmtT(localTime)}</strong></div>
+        </div>
+        <p class="info-desc" style="font-size:.84rem">Restoring replaces the progress on this device with the cloud copy. Everything saved since (levels, gold, gear, your idle task) would be replaced.</p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-modal-close data-autofocus>Keep this device's progress</button>
+          <button class="btn btn-primary" type="button" data-action="restore-cloud">Restore cloud save</button>
+        </div>
+      </div>`;
+  }
+
+  function openCloudRestoreModal() {
+    if (!App.net || !App.net.signedIn || !App.net.signedIn()) {
+      showToast('info', 'Sign in first', 'Cloud saves are bound to your Google account.');
+      return;
+    }
+    App.net.cloudInfo((cloud) => {
+      if (!cloud || !cloud.save) {
+        showToast('info', 'No cloud save yet', 'Your progress is uploaded with your next sync — give it a minute of play time.');
+        return;
+      }
+      let parsed;
+      try { parsed = JSON.parse(cloud.save); } catch (err) { parsed = null; }
+      if (!parsed || parsed.version !== 2) {
+        showToast('info', 'Cloud save unavailable', 'That copy could not be read. Your local progress is untouched.');
+        return;
+      }
+      showModal(modalShell(cloudRestoreModalHtml(parsed.lastSeen || 0, C.state.lastSeen || 0), { labelledBy: 'modal-title' }));
+    });
+  }
+
+  function performCloudRestore() {
+    App.net.cloudInfo((cloud) => {
+      if (!cloud || !cloud.save) {
+        showToast('info', 'Cloud save unavailable', 'Nothing was changed — your current progress is intact.');
+        return;
+      }
+      if (App.net.applyCloudSave(cloud.save)) {
+        closeModal(true);
+        C.setRoute(parseHash());
+        renderRoute();
+        syncChrome();
+        showToast('sparkle', 'Cloud save restored', 'Your guild is back exactly as the cloud copy left it.');
+      } else {
+        showToast('info', 'That cloud save looks broken', 'Kept your current progress instead.');
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

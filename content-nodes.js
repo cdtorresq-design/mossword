@@ -166,10 +166,34 @@
     </svg>`;
   }
 
+  function cookingArt(tier, index, p) {
+    const bob = [0, 2, -2, 1, -1, 3][index] || 0;
+    return `<svg viewBox="0 0 220 220" aria-hidden="true">
+      <ellipse cx="110" cy="192" rx="78" ry="11" fill="#020805" opacity=".55"/>
+      <ellipse cx="110" cy="120" rx="86" ry="80" fill="${p.glow}" opacity=".08"/>
+      <g transform="translate(0 ${bob})">
+        <path d="M60 96c-14 12-22 30-22 48h18c0-14 6-27 16-36Z" fill="${p.potDark}"/>
+        <path d="M160 96c14 12 22 30 22 48h-18c0-14-6-27-16-36Z" fill="${p.potDark}"/>
+        <path d="M74 88h72c16 0 28 12 28 28v18c0 20-16 34-36 34H82c-20 0-36-14-36-34v-18c0-16 12-28 28-28Z" fill="${p.pot}"/>
+        <path d="M74 88h72c16 0 28 12 28 28v8c-6-12-18-18-34-18H80c-16 0-28 6-34 18v-8c0-16 12-28 28-28Z" fill="${p.potLight}" opacity=".8"/>
+        <rect x="66" y="82" width="88" height="14" rx="7" fill="${p.potDark}"/>
+        <path d="M110 82c-9-7-13-15-11-25 3 7 8 11 14 12-2-8 1-14 7-19 0 9 3 15 9 19 2 5 0 9-5 13Z" fill="${p.potLight}" opacity=".65"/>
+        <path d="M84 118c8-6 18-6 26 0-9 3-18 3-26 0Zm32 6c7-5 15-5 22 0-8 2-15 2-22 0Z" fill="${p.foodLight}" opacity=".85"/>
+        <path d="M78 126c9 10 21 15 33 15 14 0 26-6 33-15 3 12-12 24-33 24s-37-11-33-24Z" fill="${p.food}"/>
+        <path d="M96 130c5 4 11 6 17 6-6 3-13 2-17-6Zm36 2c4 2 8 3 12 2-4 4-10 3-12-2Z" fill="${p.foodLight}"/>
+        <circle cx="92" cy="104" r="2" fill="${p.foodLight}" opacity=".8"/><circle cx="132" cy="100" r="1.8" fill="${p.foodLight}" opacity=".7"/>
+      </g>
+      <path d="M76 186c2-10 9-18 18-22-5 8-6 15-4 22Zm34-4c1-9 7-16 15-20-3 8-3 14 0 20Zm36 2c2-8 8-14 16-17-4 7-5 12-3 17Z" fill="${p.ember}"/>
+      <path d="M88 198c4-6 10-9 17-10-4 5-5 8-3 10Zm28-1c3-5 8-8 13-9-2 4-2 7 0 9Z" fill="${p.glow}" opacity=".85"/>
+      ${spark(56, 150, 7, p.glow, 0.85)}${spark(172, 96, 6, p.glow, 0.7)}${spark(150, 52, 5, p.glow, 0.6)}
+    </svg>`;
+  }
+
   M.nodeArt = function (skillId, tier, index) {
     const p = M.tierPalette(skillId, index);
     if (skillId === 'butcher') return butcherArt(tier, index, p);
     if (skillId === 'hunting') return huntingArt(tier, index, p);
+    if (skillId === 'cooking') return cookingArt(tier, index, p);
     if (skillId === 'smithing') return smithingArt(tier, index, p);
     return baseNodeArt(skillId, tier, index);
   };

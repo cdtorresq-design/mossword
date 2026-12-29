@@ -32,6 +32,10 @@
   /* PASTE YOUR GOOGLE CLOUD OAUTH WEB CLIENT ID HERE (required to sync): */
   const OAUTH_CLIENT_ID = '';
 
+  /* When true, the camp is locked until the player signs in with Google.
+     Requires OAUTH_CLIENT_ID to be set (otherwise the gate explains what's missing). */
+  const REQUIRE_LOGIN = true;
+
   const AUTH_KEY = 'mossword-auth';
   const SUBMIT_MIN_MS = 90 * 1000;   // at most one upload every 90s while playing
   const HEARTBEAT_MS = 10 * 60 * 1000; // re-upload even without changes, keeps "last seen" fresh
@@ -54,7 +58,9 @@
     boardCache: null,
     boardAt: 0,
     boardLoading: false,
-    render: null // game-ui assigns a rerender hook
+    cloudSavedAt: 0,
+    render: null, // game-ui assigns a rerender hook
+    onAuthChange: null // game-ui assigns a gate/refresh hook
   };
 
   App.net = NET;
@@ -93,6 +99,15 @@
   restoreAuth();
 
   function signedIn() { return !!(AUTH.sub && clientId() && !AUTH.out); }
+
+  // Login-gate helpers (game-ui builds the gate screen from these).
+  function gateReason() {
+    if (!REQUIRE_LOGIN) return null;
+    if (!clientId()) return 'unlinked';
+    if (!signedIn()) return 'signin';
+    return null;
+  }
+  function gateActive() { return gateReason() !== null; }
   function tokenValid() { return !!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000); }
 
   let tokenClient = null;
@@ -193,9 +208,14 @@
     }
   }
 
+  function authChanged() {
+    if (typeof NET.onAuthChange === 'function') NET.onAuthChange(signedIn());
+  }
+
   function signIn() {
     if (!clientId()) {
       showToast('info', 'Sign-in not linked yet', 'The guild keeper needs to add a Google OAuth client ID first (see README).');
+      authChanged();
       if (NET.render) NET.render();
       return;
     }
@@ -204,9 +224,11 @@
         AUTH.out = false;
         persistAuth();
         showToast('sparkle', 'Signed in', `Welcome, ${AUTH.name || AUTH.email}. Only your Google account can update your score now.`);
+        authChanged();
         submit(true);
       } else {
-        showToast('info', 'Sign-in did not finish', 'Google sign-in was closed or blocked. Try the trophy button again.');
+        showToast('info', 'Sign-in did not finish', 'Google sign-in was closed or blocked. Try again in a moment.');
+        authChanged();
       }
       if (NET.render) NET.render();
     });
@@ -223,7 +245,9 @@
     AUTH.out = true; // stay signed out until the player explicitly signs back in
     persistAuth();
     NET.lastSynced = 0;
+    NET.cloudSavedAt = 0;
     showToast('info', 'Signed out', 'Your progress stays on this device; your board row keeps waiting for you.');
+    authChanged();
     if (NET.render) NET.render();
   }
 
@@ -287,6 +311,10 @@
     return [d.id, d.name, d.totalLevel, d.combatRank, d.kills, d.goldEarned, d.items, STYLE_ORDER.map((id) => d.styles[id]).join('.')].join('|');
   }
 
+  function saveBlob() {
+    try { return JSON.stringify(C.state); } catch (err) { return ''; }
+  }
+
   async function submit(force, reason) {
     const url = endpoint();
     if (!url) return false;
@@ -310,12 +338,13 @@
         method: 'POST',
         mode: 'cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action: 'submit', v: 2, token: AUTH.token }, digest())),
+        body: JSON.stringify(Object.assign({ action: 'submit', v: 3, token: AUTH.token, save: saveBlob() }, digest())),
         keepalive: reason === 'unload'
       });
       NET.lastSynced = now;
       NET.lastError = null;
       NET.lastSig = signature(digest());
+      NET.cloudSavedAt = now;
       return true;
     } catch (err) {
       NET.lastError = 'offline';
@@ -337,6 +366,50 @@
     const sig = signature(digest());
     if (NET.lastSig !== null && sig === NET.lastSig && now - NET.lastSubmit < HEARTBEAT_MS) return;
     submit(false);
+  }
+
+  /* ------------------------------------------------------------
+     Cloud save: fetch your own save blob from the Sheet and apply it.
+     ------------------------------------------------------------ */
+
+  function cloudInfo(cb) {
+    const url = endpoint();
+    if (!url || !signedIn() || !tokenValid()) { if (cb) cb(null, 'unavailable'); return; }
+    const cbName = `mwLoad${Math.random().toString(36).slice(2, 9)}`;
+    const script = document.createElement('script');
+    let done = false;
+    const timer = setTimeout(() => finish(null, 'timeout'), 9000);
+    function finish(data, err) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (cb) cb(data, err);
+    }
+    window[cbName] = (data) => {
+      if (!data || !data.ok) { finish(null, 'bad-response'); return; }
+      finish({ save: data.save || '', updated: data.updated || '' }, null);
+    };
+    script.onerror = () => finish(null, 'network');
+    script.src = `${url}?action=load&id=${encodeURIComponent(AUTH.sub)}&token=${encodeURIComponent(AUTH.token)}&callback=${cbName}`;
+    document.head.appendChild(script);
+  }
+
+  function applyCloudSave(blob) {
+    try {
+      const parsed = JSON.parse(blob);
+      if (!parsed || parsed.version !== 2 || !parsed.skills || !parsed.inventory) return false;
+      C.state = parsed;
+      C.runtime.nodeHp = {};
+      bindIdentity();
+      saveNow();
+      NET.lastSig = null;
+      NET.lastSubmit = 0;
+      return true;
+    } catch (err) {
+      return false;
+    }
   }
 
   /* ------------------------------------------------------------
@@ -546,6 +619,10 @@
             </div>
             <button class="btn ${canSync ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-action="net-toggle-sync" aria-pressed="${canSync}">${canSync ? 'Pause syncing' : syncing ? 'Turn syncing on' : 'Turn syncing on'}</button>
           </div>
+          ${(endpoint() && signedIn()) ? `<div class="board-cloud">
+            <div><strong>Cloud save</strong><span>${NET.cloudSavedAt ? `Saved ${agoText(new Date(NET.cloudSavedAt).toISOString())}` : 'Saved with your next upload'}</span></div>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="net-restore">${icon('clock')} Restore</button>
+          </div>` : ''}
           <div class="board-name">
             <label for="net-name-input">Guild name on the board</label>
             <div class="board-name-row">
@@ -586,6 +663,10 @@
   NET.signIn = signIn;
   NET.signOut = signOut;
   NET.signedIn = signedIn;
+  NET.gateActive = gateActive;
+  NET.gateReason = gateReason;
+  NET.cloudInfo = cloudInfo;
+  NET.applyCloudSave = applyCloudSave;
   NET.authState = () => ({ sub: AUTH.sub, email: AUTH.email, name: AUTH.name, exp: AUTH.exp, hasToken: !!AUTH.token, renewFailed: NET.renewFailed, out: AUTH.out });
   NET.restoreAuth = restoreAuth;
   NET.setEndpoint = (url) => { NET.endpointUrl = String(url || '').trim(); NET.boardCache = null; NET.boardAt = 0; };

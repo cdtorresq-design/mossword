@@ -163,7 +163,7 @@
         <div class="hero-copy">
           <span class="eyebrow"><span class="dot"></span>Deepwood Guild · Idle trades &amp; arena</span>
           <h1 id="hero-title">Set a task.<br><em>Grow stronger.</em></h1>
-          <p>Nine trades, one quiet camp. Start an idle task and your guild keeps working — mining in the Gloamroot Cavern, felling timber, gathering herbs, butchering, hunting, smithing, or training sword, dagger and staff in the arena. Every five levels reveals something rarer.</p>
+          <p>Ten trades, one quiet camp. Start an idle task and your guild keeps working — mining, timber, herbs, hunting, butchering, cooking, smithing, or training sword, dagger and staff in the arena. Every five levels reveals something rarer.</p>
           <div class="hero-actions">
             <button class="btn btn-primary" type="button" data-view="mining">${icon('pickaxe')} Open the mines</button>
             <button class="btn btn-ghost" type="button" data-view="combat">${icon('swords')} Enter the arena ${icon('arrowRight')}</button>
@@ -191,7 +191,7 @@
       <div class="section-head" id="skills">
         <div>
           <h2>Choose your trade</h2>
-          <p>Six gathering trades level on their own — and each unlocks a richer tier every five levels.</p>
+          <p>Seven gathering trades, linked in a chain: hunting feeds the butcher, the butcher feeds the cooking pot, and mining feeds the forge. Each still unlocks a richer tier every five levels.</p>
         </div>
         <span class="eyebrow"><span class="dot"></span>${fmt(C.totalGoods())} goods gathered</span>
       </div>
@@ -321,12 +321,19 @@
           ${icon('hammer')} Temper tool · ${fmt(cost)} gold
         </button>`;
     const owned = s.resources[tier.id] || 0;
+    const inputLine = (def.inputs || []).length ? `<div class="input-req">${def.inputs.map((inp) => {
+      const src = SKILLS[inp.skillId];
+      const srcTier = src.tiers[tierIndex];
+      const have = (state.skills[inp.skillId].resources[srcTier.id]) || 0;
+      return `<div class="input-req-row ${(have || 0) < inp.ratio ? 'is-short' : ''}" data-input-row="${inp.skillId}:${srcTier.id}" data-input-need="${inp.ratio}"><span class="input-req-icon" aria-hidden="true">${icon(src.icon)}</span><span>Uses <strong>${inp.ratio} × ${srcTier.name}</strong> per action · in satchel: <strong data-input-own="${inp.skillId}:${srcTier.id}">${fmt(have)}</strong></span></div>`;
+    }).join('')}<small>Run short and the task waits for you — it resumes on its own once you gather more.</small></div>` : '';
 
     return `<aside class="info-col">
       <section class="panel info-card" aria-labelledby="node-info-title">
         <div class="info-card-head">${icon('target')}Current ${def.collectionOne}</div>
         <h3 id="node-info-title">${tier.name} <em>${tier.symbol}</em></h3>
         <p class="info-desc">${def.tierBlurbs[tierIndex] || ''} You have <strong data-owned="${tier.id}">${fmt(owned)}</strong> in your satchel, worth ${tier.value} gold each.</p>
+        ${inputLine}
         <div class="stat-grid">
           <div class="stat-box"><span>XP per action</span><strong>${fmt(M.strikeXp(tier, tool))}</strong></div>
           <div class="stat-box"><span>Break bonus</span><strong>+${M.breakBonus(tier, tool)} <small>${def.collectionOne}s</small></strong></div>
@@ -431,13 +438,13 @@
             <div class="scene-vignette" aria-hidden="true"></div>
           </div>
           <div class="stage-controls">
-            <div class="tick-panel ${active ? 'is-live' : ''}">
+            ${active ? `<div class="tick-panel is-live">
               <div class="tick-row">
-                <span class="tick-label">${icon('hourglass')} ${active ? `Next ${gerund} action` : 'Idle timer'}</span>
-                ${active ? `<strong data-clock="text">…</strong>` : `<strong>Start to begin</strong>`}
+                <span class="tick-label">${icon('hourglass')} Next ${gerund} action</span>
+                <strong data-clock="text">…</strong>
               </div>
-              <div class="progress is-thin">${active ? `<span data-clock="bar" style="width:0%"></span>` : `<span style="width:0%"></span>`}</div>
-            </div>
+              <div class="progress is-thin"><span data-clock="bar" style="width:0%"></span></div>
+            </div>` : ''}
             <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" aria-pressed="${!!active}">
               ${active ? icon('stop') : icon(def.icon)} <span>${btnLabel}</span>
             </button>
@@ -521,7 +528,7 @@
       </div>
       <div class="modal-body">
         <div class="help-steps">
-          <div class="help-step"><span class="help-num">1</span><div><strong>Choose a trade from the top bar or camp</strong><p>The green pickaxe opens Mining, where Iron is always the first ore. Timber, Herbs, Butcher, Hunting and Smithing work the same way with six tiers each.</p></div></div>
+          <div class="help-step"><span class="help-num">1</span><div><strong>Choose a trade from the top bar or camp</strong><p>The green pickaxe opens Mining, where Iron is always the first ore. Timber, Herbs, Hunting, Butcher, Cooking and Smithing work the same way with six tiers each — and the trades feed each other: the Butcher turns hunted game into cuts, Cooking turns cuts into meals, and Smithing smelts ore into bars.</p></div></div>
           <div class="help-step"><span class="help-num">2</span><div><strong>Start an idle task and let it tick</strong><p>Press Start on a trade — or begin a fight in Combat — and the action repeats by itself on a random timer between 3 and 10 seconds. It keeps running while you visit other tabs, and up to 8 hours of progress is simulated while you are away.</p></div></div>
           <div class="help-step"><span class="help-num">3</span><div><strong>Every 5 levels unlocks a new tier</strong><p>Level 1 starts with Iron. At levels 5, 10, 15, 20 and 25 a rarer ore — Silver, Gold, Mithril, Adamantite, then Runite — is revealed and your active idle task switches to it automatically.</p></div></div>
           <div class="help-step"><span class="help-num">4</span><div><strong>Break nodes, sell goods, temper tools</strong><p>Emptying a node's integrity bar breaks it and grants bonus goods plus a burst of XP. Sell goods in your satchel for gold, then buy tool tempers in the Guild Smithy for more XP and bigger break bonuses.</p></div></div>

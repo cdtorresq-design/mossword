@@ -1,14 +1,15 @@
 # Mossword — Deepwood Guild
 
-A cozy, dark-green **idle** browser game about six gathering trades, three combat styles, gear and potions. No build step, no dependencies, no server code — just open the page and play.
+A cozy, dark-green **idle** browser game about seven linked gathering trades, three combat styles, gear and potions — gated behind a quick **Google sign-in** that protects your save and your spot on the global leaderboard. No build step, no dependencies, no server code.
 
 **Play online:** https://cdtorresq-design.github.io/mossword/
 
-Send that link to a friend. Progress is saved automatically in each player's browser with `localStorage`, so everyone gets their own save.
+Sign in with Google and your progress is bound to your account: a verified **cloud save** follows you to any device, and only you can update your row on the **global leaderboard**.
 
 ## How to play
 
-- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a random **3–10 second** interval — no clicking or holding required. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task and its countdown.
+- **Sign in first.** The camp gate asks for a Google login before the game starts. Local progress still lives in your browser; signing in additionally keeps the cloud copy and your leaderboard row.
+- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a random **3–10 second** interval — no clicking or holding required. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
@@ -17,16 +18,22 @@ Send that link to a friend. Progress is saved automatically in each player's bro
 - Spend gold at the **Guild Smithy** inside any gathering skill view to temper your tool. Each temper level adds **+20% action XP** and **+1 bonus good per broken node** (max level 5).
 - The **?** button explains the controls and has a two-step **Reset progress** option. Press `Esc` to close any window. The mute toggle is in the top bar.
 
-### Gathering tiers
+### The gathering chain
 
-| Level | Mining | Woodcutting | Foraging | Butcher | Hunting | Smithing |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Iron | Oak | Mossleaf | Capon | Rabbit | Copper |
-| 5 | Silver | Birch | Dewbloom | Pork | Pheasant | Bronze |
-| 10 | Gold | Willow | Glowcap | Mutton | Fox | Iron |
-| 15 | Mithril | Maple | Sagefern | Beef | Boar | Steel |
-| 20 | Adamantite | Yew | Moonpetal | Venison | Stag | Mithril |
-| 25 | Runite | Elderwood | Starbloom | Wyrmsteak | Owlbear | Runite |
+The trades feed each other. Processing skills consume their source's goods — **3 raw inputs become 1 product** per action — and a processing task that runs out of inputs simply waits, then resumes on its own once you restock.
+
+- **Hunting → Butcher:** 3 game (rabbit, pheasant, fox…) become 1 cut (haunch, breast, ribs…).
+- **Butcher → Cooking:** 3 cuts become 1 hearty meal (trail skewer, glade stew, wyrm banquet…).
+- **Mining → Smithing:** 3 ore become 1 bar (iron bar, silver bar, runite bar…).
+
+| Level | Mining | Woodcutting | Foraging | Hunting | Butcher | Cooking | Smithing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Iron | Oak | Mossleaf | Rabbit | Rabbit Haunch | Trail Skewer | Iron Bar |
+| 5 | Silver | Birch | Dewbloom | Pheasant | Pheasant Breast | Glade Stew | Silver Bar |
+| 10 | Gold | Willow | Glowcap | Fox | Fox Ribs | Ember Roast | Gold Bar |
+| 15 | Mithril | Maple | Sagefern | Boar | Boar Shoulder | Warden’s Pie | Mithril Bar |
+| 20 | Adamantite | Yew | Moonpetal | Stag | Stag Haunch | Moonfeast | Adamantite Bar |
+| 25 | Runite | Elderwood | Starbloom | Owlbear | Owlbear Flank | Wyrm Banquet | Runite Bar |
 
 ## Combat
 
@@ -73,14 +80,13 @@ Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an 
 - Close the tab or put your device to sleep and the guild keeps working. When you return, a **welcome-back report** sums up what your running task did: goods, XP, levels, unlocks, kills, gold, gear and potions used.
 - Offline progress is capped at **8 hours** (and 6,000 ticks). Leaving a tab in the background for more than 30 seconds applies the same catch-up when you come back, so a running task is never silently paused.
 
-## Global leaderboard
+## Global leaderboard & cloud save
 
-The 🏆 trophy in the top bar opens a worldwide board ranked by **total gathering level** (then combat rank, then kills). While **signed in and syncing**, every player's progress uploads automatically — roughly once a minute while playing, after long absences, and when the tab closes — so the board is always a live snapshot of everyone's current guild.
+The 🏆 trophy in the top bar opens a worldwide board ranked by **total gathering level** (then combat rank, then kills). While signed in and syncing, every player's progress uploads automatically — roughly once a minute while playing, after long absences, and when the tab closes — so the board is always a live snapshot of everyone's current guild.
 
-- **Only you can write your score.** Uploads require a **Google sign-in** and carry a verified Google token; the Sheet backend accepts a write only when the token's account matches the row being updated. Nobody can update another player's score by typing an ID.
-- Your board row is bound to your Google account, so the same account claims the same row from any device.
-- Scores show a guild name (up to 20 letters, defaults to your Google name); any player can pause syncing from the board's "Your entry" panel.
-- Local saves always stay in the browser — sign-in is only required to appear on the shared board, not to play.
+- **Sign-in is required to play** (see the camp gate). Uploads carry a verified Google token; the Sheet backend accepts a write only when the token's account matches the row being updated. Nobody can update another player's score by typing an ID.
+- **Cloud save:** each upload also stores your full save in the Sheet, bound to your Google account. The board's "Your entry" panel has a **Restore** button, and signing in on a new device automatically offers the newer cloud copy. Only your own account can read your save back.
+- Scores show a guild name (up to 20 letters, defaults to your Google name); any player can pause syncing from the board's "Your entry" panel. Signing out re-locks the camp gate.
 
 ### One-time setup (~10 minutes)
 
@@ -93,7 +99,7 @@ The board needs two free Google pieces: a Sheet to store scores and an OAuth cli
 3. **Deploy → New deployment → Web app** with *Execute as: Me* and *Who has access: Anyone*. Authorise and copy the Web app URL (it ends in `/exec`).
 4. Paste that URL into `ENDPOINT` at the top of [`game-net.js`](game-net.js).
 
-**B. Google sign-in (OAuth client ID)**
+**B. Google sign-in (OAuth client ID) — required, the camp gate depends on it**
 
 1. Go to [console.cloud.google.com](https://console.cloud.google.com/), create (or pick) a project.
 2. **APIs & Services → OAuth consent screen**: choose *External*, app name `Mossword`, your email; save. (Leave it in *Testing* and add your friends' Google addresses as test users, or press *Publish app*.)
@@ -106,16 +112,15 @@ The board needs two free Google pieces: a Sheet to store scores and an OAuth cli
    - `OAUTH_CLIENT_ID` at the top of `apps-script/Code.gs` (recommended — rejects tokens minted by other apps)
 5. If the Apps Script was already deployed, re-deploy a new version: **Deploy → Manage deployments → Edit → Version: New**.
 
-Commit and push. Until both pieces are configured, the board politely explains what's missing and syncing stays disabled — the game itself is unaffected.
-
-Note the board still can't stop a signed-in player from *playing badly on purpose* — it just guarantees each row is written only by its own Google account.
+Commit and push. Until both pieces are configured, the camp gate stays shut with an explanatory notice — with `REQUIRE_LOGIN = false` at the top of `game-net.js` you can reopen the game without sign-in at any time.
 
 ## Features
 
-- Six gathering skills — **Mining, Woodcutting, Foraging, Butcher, Hunting, Smithing** — each with six unlockable tiers, unique SVG nodes and scenes.
+- Six gathering skills — **Mining, Woodcutting, Foraging, Hunting, Butcher, Cooking, Smithing** — each with six unlockable tiers, unique SVG nodes and scenes, linked in a conversion chain (3 game → 1 cut → 1 meal; 3 ore → 1 bar).
+- **Google sign-in gate**: the camp opens only for signed-in players, binding progress to their account.
 - Dedicated **Combat** tab with three leveling styles, six quarry tiers, arena art, floating damage/heal/loot numbers and hit effects.
 - Full **inventory**: equipment slots, pack, gear swapping, selling, potion brewing and belt assignment.
-- **Global leaderboard** backed by a Google Sheet, gated by Google sign-in with server-verified identity; automatic background syncing with an opt-out.
+- **Global leaderboard** backed by a Google Sheet, gated by Google sign-in with server-verified identity; automatic background syncing, an opt-out, and a restorable full cloud save.
 - Idle engine with random 3–10 second ticks, live task banner, countdown bars and offline reports.
 - Hand-drawn inline SVG artwork (nodes, foes, backdrops, icons, hero art, favicon) — no external images.
 - Dark-green guild theme, responsive layouts for desktop, tablet and mobile.
@@ -155,7 +160,7 @@ https://cdtorresq-design.github.io/mossword/
 - `index.html` — shell, top bar (camp brand, Mining pickaxe, Timber, Herbs, Butcher, Hunting, Smithing, Combat, gold, pack, satchel, sound, help), meta tags and script load order.
 - `styles.css` — theme, components, arena, pack, offline report, animations, responsive rules.
 - `data.js` — shared rules, base skill definitions (Mining, Woodcutting, Foraging), save key, icons and art helpers.
-- `content-skills.js` — complete definitions for the six gathering trades.
+- `content-skills.js` — complete definitions for the seven gathering trades, their tiers and the conversion chain (`inputs`).
 - `content-items.js` — gear tiers, potions, combat styles and quarry.
 - `content-state.js` — v2 save state, v1 migration and sanitising, idle timing config, gear/combat stat helpers.
 - `content-icons.js`, `content-nodes.js`, `content-scenes.js`, `content-foes.js` — extra SVG icons, nodes, backdrops and foes.
@@ -169,7 +174,8 @@ https://cdtorresq-design.github.io/mossword/
 ## Tuning
 
 - Idle timings live in `content-state.js` (`IDLE`: `minMs`, `maxMs`, `offlineCapMs`, `combatHealThreshold`); tick safety limits (`MAX_OFFLINE_TICKS`) live in `game-core.js`.
-- Leaderboard timing lives in `game-net.js`: `SUBMIT_MIN_MS` (throttle between uploads), `HEARTBEAT_MS` (idle re-upload), `BOARD_TTL` (board cache) and `BOARD_MAX` (rows shown). Identity binding lives there too — uploads only ever use the signed-in Google account.
+- Leaderboard timing lives in `game-net.js`: `SUBMIT_MIN_MS` (throttle between uploads), `HEARTBEAT_MS` (idle re-upload), `BOARD_TTL` (board cache) and `BOARD_MAX` (rows shown). Identity binding and the login gate (`REQUIRE_LOGIN`) live there too — uploads only ever use the signed-in Google account.
+- The conversion chain lives in `content-skills.js`: each processing skill's `inputs` array sets `{ skillId, ratio }` (currently 3 → 1 everywhere); source tiers pair by tier slot.
 - Gathering tiers, XP, node HP and values live in `content-skills.js`; gear stats, potions, combat styles and quarry live in `content-items.js`.
 - Shared numbers live at the top of `data.js`: `xpToNext(level)`, `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
 - Every unlock level is the `req` value on its tier entry.
