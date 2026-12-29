@@ -37,8 +37,8 @@ var PRIVATE = { email: true, salt: true, hash: true, session: true, save: true }
 var ITERATIONS = 2000;
 var MIN_PASSWORD = 6;
 
-/* Optional: OAuth client ID for the Google sign-in option. */
-var OAUTH_CLIENT_ID = '';
+/* OAuth client ID for the Google sign-in option (Mossword Web client). */
+var OAUTH_CLIENT_ID = '820113261656-uqu6bqo5qb5dvk2sqnukl0ikj0da14ld.apps.googleusercontent.com';
 
 function sheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();

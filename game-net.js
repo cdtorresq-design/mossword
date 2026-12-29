@@ -31,10 +31,8 @@
      live in your Google Sheet through this endpoint. */
   const ENDPOINT = 'https://script.google.com/macros/s/AKfycbycWKakIjqj_Pd1wLAF_AwwDWdDshsV6NTpUYb9O7CSmj0rmW_jCydwAt94-c5VRFw3QA/exec';
 
-  /* PASTE YOUR GOOGLE CLOUD OAUTH WEB CLIENT ID HERE (optional):
-     Adds a "Sign in with Google" button on the gate as an alternative
-     to email registration. Email accounts work without it. */
-  const OAUTH_CLIENT_ID = '';
+  /* Google Cloud OAuth web client ID (optional: adds "Sign in with Google" to the gate) */
+  const OAUTH_CLIENT_ID = '820113261656-uqu6bqo5qb5dvk2sqnukl0ikj0da14ld.apps.googleusercontent.com';
 
   /* When true, the camp is locked until the player signs in with an
      email account (or Google). Requires ENDPOINT to be set (otherwise
