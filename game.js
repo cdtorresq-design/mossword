@@ -135,7 +135,7 @@
     const next = nextTierFor(def.id, s.level);
     if (!next) return { next: null, pct: 100 };
     const lastReq = bestUnlocked(def.id, s.level).req;
-    const pct = clamp(Math.round((((s.level - lastReq) + xpPct(s) / 100) / (next.req - lastReq)) * 100), 0, 100);
+    const pct = clamp(Math.floor((((s.level - lastReq) + xpPct(s) / 100) / (next.req - lastReq)) * 100), 0, 100);
     return { next, pct };
   }
   function getInventory() {
@@ -991,7 +991,7 @@
           Head into the mines, the grove, or the glade and gather some goods. You can sell everything here for gold.
         </div>`
       : `<div class="satchel-summary">
-          <div><span>${fmt(count)} goods · ${fmt(count)} items in satchel</span><strong>${fmt(value)} gold</strong></div>
+          <div><span>${fmt(count)} ${count === 1 ? 'item' : 'items'} in satchel</span><strong>${fmt(value)} gold</strong></div>
           <button class="btn btn-gold" type="button" data-sell-all ${value <= 0 ? 'disabled' : ''} data-autofocus>${icon('coin')} Sell everything</button>
         </div>
         <div class="satchel-groups">${groups}</div>`;
@@ -1076,8 +1076,7 @@
   function refreshBackground() {
     // Keep the view beneath the modal in sync without disturbing modal focus.
     if (!runtime.modalOpen) return;
-    const activeKind = runtime.modalKind;
-    if (SKILLS[route] && activeKind === 'satchel') {
+    if (runtime.modalKind === 'satchel') {
       const y = window.scrollY;
       renderRoute();
       window.scrollTo(0, y);
