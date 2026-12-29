@@ -26,14 +26,19 @@
   } = M;
   const { $, esc, saveNow, showToast, formatDuration } = C;
 
-  /* PASTE YOUR DEPLOYED APPS SCRIPT WEB-APP URL HERE (ends in /exec): */
+  /* PASTE YOUR DEPLOYED APPS SCRIPT WEB-APP URL HERE (ends in /exec):
+     Required — the account system, cloud saves and the leaderboard all
+     live in your Google Sheet through this endpoint. */
   const ENDPOINT = '';
 
-  /* PASTE YOUR GOOGLE CLOUD OAUTH WEB CLIENT ID HERE (required to sync): */
+  /* PASTE YOUR GOOGLE CLOUD OAUTH WEB CLIENT ID HERE (optional):
+     Adds a "Sign in with Google" button on the gate as an alternative
+     to email registration. Email accounts work without it. */
   const OAUTH_CLIENT_ID = '';
 
-  /* When true, the camp is locked until the player signs in with Google.
-     Requires OAUTH_CLIENT_ID to be set (otherwise the gate explains what's missing). */
+  /* When true, the camp is locked until the player signs in with an
+     email account (or Google). Requires ENDPOINT to be set (otherwise
+     the gate explains what's missing). */
   const REQUIRE_LOGIN = true;
 
   const AUTH_KEY = 'mossword-auth';
@@ -66,17 +71,19 @@
   App.net = NET;
 
   /* ------------------------------------------------------------
-     Google identity (OAuth 2.0 token client + userinfo)
+     Identity: email accounts (primary) + Google sign-in (alternative)
      ------------------------------------------------------------ */
 
-  const AUTH = { sub: null, email: '', name: '', picture: '', exp: 0, token: '', out: false };
+  const AUTH = { mode: null, id: null, sub: null, email: '', name: '', picture: '', exp: 0, token: '', out: false };
 
   function persistAuth() {
-    // Profile is persisted; the access token itself never is — it is
-    // renewed silently (or re-requested on sign-in) whenever needed.
+    // Email sessions persist (remember-me); Google access tokens never do —
+    // they are renewed silently or re-requested on sign-in.
     try {
       localStorage.setItem(AUTH_KEY, JSON.stringify({
-        sub: AUTH.sub, email: AUTH.email, name: AUTH.name, picture: AUTH.picture, exp: AUTH.exp, out: AUTH.out
+        mode: AUTH.mode, id: AUTH.id, sub: AUTH.sub, email: AUTH.email, name: AUTH.name,
+        picture: AUTH.picture, exp: AUTH.exp, out: AUTH.out,
+        session: AUTH.mode === 'email' ? AUTH.token : ''
       }));
     } catch (err) { /* storage can be blocked */ }
   }
@@ -86,29 +93,97 @@
       if (!raw) return;
       const a = JSON.parse(raw);
       if (a && typeof a === 'object') {
+        AUTH.mode = a.mode === 'email' || a.mode === 'google' ? a.mode : null;
+        AUTH.id = /^[A-Za-z0-9_-]{6,32}$/.test(String(a.id || '')) ? String(a.id) : null;
         AUTH.sub = ID_RE.test(String(a.sub || '')) ? String(a.sub) : null;
         AUTH.email = String(a.email || '').slice(0, 80);
         AUTH.name = String(a.name || '').slice(0, 60);
         AUTH.picture = /^https:\/\//.test(String(a.picture || '')) ? String(a.picture) : '';
         AUTH.exp = Number(a.exp) || 0;
         AUTH.out = a.out === true;
-        AUTH.token = ''; // tokens never persist; they are renewed silently or on sign-in
+        AUTH.token = AUTH.mode === 'email' ? String(a.session || '') : ''; // Google tokens are never persisted
       }
     } catch (err) { /* corrupted auth blob is ignored */ }
   }
   restoreAuth();
 
-  function signedIn() { return !!(AUTH.sub && clientId() && !AUTH.out); }
+  function signedIn() {
+    if (!AUTH.mode || AUTH.out) return false;
+    if (AUTH.mode === 'email') return !!(AUTH.id && AUTH.token);
+    return !!(AUTH.sub && clientId());
+  }
 
   // Login-gate helpers (game-ui builds the gate screen from these).
   function gateReason() {
     if (!REQUIRE_LOGIN) return null;
-    if (!clientId()) return 'unlinked';
+    if (!endpoint()) return 'unlinked';
     if (!signedIn()) return 'signin';
     return null;
   }
   function gateActive() { return gateReason() !== null; }
-  function tokenValid() { return !!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000); }
+  function tokenValid() {
+    if (AUTH.mode === 'email') return !!AUTH.token;
+    return !!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000);
+  }
+
+  /* ------------------------------------------------------------
+     Email accounts (register / login / logout)
+     ------------------------------------------------------------ */
+
+  function validateEmail_(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
+  }
+
+  async function accountAction_(payload, cb) {
+    const url = endpoint();
+    if (!url) { if (cb) cb('The account server is not linked yet.'); return; }
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        mode: 'cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!data || !data.ok) {
+        if (cb) cb((data && data.error) || 'That did not work. Try again.');
+        return;
+      }
+      AUTH.mode = 'email';
+      AUTH.id = String(data.id);
+      AUTH.email = String(payload.email || '').trim().toLowerCase();
+      AUTH.name = String(data.name || '').slice(0, 60);
+      AUTH.picture = '';
+      AUTH.token = String(data.token || '');
+      AUTH.exp = 0;
+      AUTH.sub = null;
+      AUTH.out = false;
+      persistAuth();
+      bindIdentity();
+      NET.renewFailed = false;
+      NET.lastSig = null;
+      NET.lastSubmit = 0;
+      // A returning account may have a cloud save to restore; a fresh
+      // registration adopts this device's local progress on first upload.
+      NET.pendingCloud = (data.save && data.updated) ? { save: data.save, updated: data.updated } : null;
+      authChanged();
+      if (cb) cb(null, data);
+    } catch (err) {
+      if (cb) cb('Could not reach the account server. Check your connection and try again.');
+    }
+  }
+
+  function registerAccount(email, password, name, cb) {
+    if (!validateEmail_(email)) { if (cb) cb('Enter a valid email address.'); return; }
+    if (!password || password.length < 6) { if (cb) cb('Password must be at least 6 characters.'); return; }
+    accountAction_({ action: 'register', email: String(email).trim().toLowerCase(), password, name: name || undefined }, cb);
+  }
+
+  function loginAccount(email, password, cb) {
+    if (!validateEmail_(email)) { if (cb) cb('Enter a valid email address.'); return; }
+    if (!password) { if (cb) cb('Enter your password.'); return; }
+    accountAction_({ action: 'login', email: String(email).trim().toLowerCase(), password }, cb);
+  }
 
   let tokenClient = null;
   let pendingTokenCb = null;
@@ -173,8 +248,10 @@
       .then((r) => r.json())
       .then((info) => {
         if (!info || !info.sub) throw new Error('userinfo');
+        AUTH.mode = 'google';
         AUTH.sub = String(info.sub);
-        AUTH.email = String(info.email || '').slice(0, 80);
+        AUTH.id = null; // email-account ids don't apply to Google sessions
+        AUTH.email = String(info.email || '').slice(0, 80).toLowerCase();
         AUTH.name = String(info.name || '').slice(0, 60);
         AUTH.picture = /^https:\/\//.test(String(info.picture || '')) ? String(info.picture) : '';
         persistAuth();
@@ -202,10 +279,18 @@
   function bindIdentity() {
     const st = C.state;
     st.net = st.net || { name: '', sync: true };
-    if (AUTH.sub && st.net.id !== AUTH.sub) {
-      st.net.id = AUTH.sub;
+    const bound = signedIn() ? accountId() : localId();
+    if (st.net.id !== bound) {
+      st.net.id = bound;
       saveNow();
     }
+  }
+
+  // The row identity: the email account's id, or the Google account's email.
+  function accountId() {
+    if (AUTH.mode === 'email') return AUTH.id;
+    if (AUTH.mode === 'google') return (AUTH.email || '').toLowerCase() || AUTH.sub;
+    return localId();
   }
 
   function authChanged() {
@@ -214,7 +299,7 @@
 
   function signIn() {
     if (!clientId()) {
-      showToast('info', 'Sign-in not linked yet', 'The guild keeper needs to add a Google OAuth client ID first (see README).');
+      showToast('info', 'Google sign-in not linked yet', 'The keeper needs to add a Google OAuth client ID first (see README) — or use an email account.');
       authChanged();
       if (NET.render) NET.render();
       return;
@@ -235,18 +320,35 @@
   }
 
   function signOut() {
-    try {
-      if (window.google && window.google.accounts && window.google.accounts.oauth2 && AUTH.token) {
-        window.google.accounts.oauth2.revoke(AUTH.token, () => {});
-      }
-    } catch (err) { /* revocation is best-effort */ }
+    if (AUTH.mode === 'email' && AUTH.email && AUTH.token) {
+      // Fire-and-forget: the server clears this session so it can't be reused.
+      try {
+        fetch(endpoint(), {
+          method: 'POST', mode: 'cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'logout', email: AUTH.email, token: AUTH.token })
+        }).catch(() => {});
+      } catch (err) { /* logout is best-effort */ }
+    } else {
+      try {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2 && AUTH.token) {
+          window.google.accounts.oauth2.revoke(AUTH.token, () => {});
+        }
+      } catch (err) { /* revocation is best-effort */ }
+    }
+    AUTH.mode = null;
+    AUTH.id = null;
+    AUTH.sub = null;
+    AUTH.email = '';
+    AUTH.name = '';
+    AUTH.picture = '';
     AUTH.token = '';
     AUTH.exp = 0;
     AUTH.out = true; // stay signed out until the player explicitly signs back in
     persistAuth();
     NET.lastSynced = 0;
     NET.cloudSavedAt = 0;
-    showToast('info', 'Signed out', 'Your progress stays on this device; your board row keeps waiting for you.');
+    showToast('info', 'Signed out', 'Your progress stays on this device; your account keeps waiting for you.');
     authChanged();
     if (NET.render) NET.render();
   }
@@ -294,7 +396,7 @@
     let totalLevel = 0;
     SKILL_ORDER.forEach((id) => { totalLevel += skills[id]; });
     return {
-      id: signedIn() ? AUTH.sub : localId(),
+      id: signedIn() ? accountId() : localId(),
       name: playerName(),
       totalLevel,
       combatRank: M.combatRank(st),
@@ -338,7 +440,7 @@
         method: 'POST',
         mode: 'cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action: 'submit', v: 3, token: AUTH.token, save: saveBlob() }, digest())),
+        body: JSON.stringify(Object.assign({ action: 'submit', v: 3, auth: AUTH.mode, token: AUTH.token, save: saveBlob() }, digest())),
         keepalive: reason === 'unload'
       });
       NET.lastSynced = now;
@@ -392,7 +494,7 @@
       finish({ save: data.save || '', updated: data.updated || '' }, null);
     };
     script.onerror = () => finish(null, 'network');
-    script.src = `${url}?action=load&id=${encodeURIComponent(AUTH.sub)}&token=${encodeURIComponent(AUTH.token)}&callback=${cbName}`;
+    script.src = `${url}?action=load&id=${encodeURIComponent(accountId())}&token=${encodeURIComponent(AUTH.token)}&callback=${cbName}`;
     document.head.appendChild(script);
   }
 
@@ -533,26 +635,18 @@
   }
 
   function authCardHtml() {
-    if (!clientId()) {
-      return `<div class="board-auth is-unlinked">
-        <span class="board-auth-icon">${icon('info')}</span>
-        <div><strong>Sign-in not linked yet</strong>
-        <span>The keeper needs to add a Google OAuth client ID (see README) before progress can be uploaded.</span></div>
+    if (!signedIn()) {
+      return `<div class="board-auth">
+        <span class="board-auth-icon">${icon('pack')}</span>
+        <div><strong>Claim your score</strong>
+        <span>Sign in so only your account can update this guild's row — nobody can type their way onto your progress.</span></div>
       </div>`;
     }
-    if (signedIn()) {
-      const avatar = AUTH.picture ? `<img class="board-avatar" src="${esc(AUTH.picture)}" alt="" width="38" height="38" referrerpolicy="no-referrer">` : `<span class="board-avatar board-avatar-fallback">${icon('check')}</span>`;
-      return `<div class="board-auth is-signed-in">
-        ${avatar}
-        <div><strong>${esc(AUTH.name || 'Google account')}</strong><span>${esc(AUTH.email)}</span></div>
-        <button class="btn btn-ghost btn-sm" type="button" data-action="net-sign-out">Sign out</button>
-      </div>`;
-    }
-    return `<div class="board-auth">
-      <span class="board-auth-icon">${icon('pack')}</span>
-      <div><strong>Claim your score</strong>
-      <span>Sign in so only your Google account can update this guild's row — nobody can type their way onto your progress.</span></div>
-      <button class="btn btn-primary btn-sm" type="button" data-action="net-sign-in">${icon('sparkle')} Sign in with Google</button>
+    const avatar = AUTH.picture ? `<img class="board-avatar" src="${esc(AUTH.picture)}" alt="" width="38" height="38" referrerpolicy="no-referrer">` : `<span class="board-avatar board-avatar-fallback">${AUTH.mode === 'email' ? icon('pack') : icon('check')}</span>`;
+    return `<div class="board-auth is-signed-in">
+      ${avatar}
+      <div><strong>${esc(AUTH.name || 'Player')}</strong><span>${AUTH.mode === 'email' ? esc(`Progress tied to ${AUTH.email}`) : esc(AUTH.email)}</span></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="net-sign-out">Sign out</button>
     </div>`;
   }
 
@@ -561,7 +655,7 @@
     const syncing = st.net && st.net.sync !== false;
     const canSync = syncing && signedIn();
     const rows = NET.boardCache ? sortedBoard(NET.boardCache).slice(0, BOARD_MAX) : null;
-    const meId = signedIn() ? AUTH.sub : (st.net && st.net.id);
+    const meId = signedIn() ? accountId() : (st.net && st.net.id);
     const allRows = NET.boardCache ? sortedBoard(NET.boardCache) : [];
     const myPlace = meId ? allRows.findIndex((r) => String(r.id) === String(meId)) + 1 : 0;
 
@@ -662,12 +756,16 @@
   NET.toggleSync = toggleSync;
   NET.signIn = signIn;
   NET.signOut = signOut;
+  NET.registerAccount = registerAccount;
+  NET.loginAccount = loginAccount;
+  NET.pendingCloud = null;
   NET.signedIn = signedIn;
   NET.gateActive = gateActive;
   NET.gateReason = gateReason;
+  NET.hasGoogle = () => !!clientId();
   NET.cloudInfo = cloudInfo;
   NET.applyCloudSave = applyCloudSave;
-  NET.authState = () => ({ sub: AUTH.sub, email: AUTH.email, name: AUTH.name, exp: AUTH.exp, hasToken: !!AUTH.token, renewFailed: NET.renewFailed, out: AUTH.out });
+  NET.authState = () => ({ mode: AUTH.mode, id: AUTH.id, sub: AUTH.sub, email: AUTH.email, name: AUTH.name, exp: AUTH.exp, hasToken: !!AUTH.token, renewFailed: NET.renewFailed, out: AUTH.out });
   NET.restoreAuth = restoreAuth;
   NET.setEndpoint = (url) => { NET.endpointUrl = String(url || '').trim(); NET.boardCache = null; NET.boardAt = 0; };
   NET.setClientId = (id) => { NET.clientIdOverride = String(id || '').trim(); };

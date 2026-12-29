@@ -1,47 +1,43 @@
 /**
  * MOSSWORD — global leaderboard backend (Google Sheets + Apps Script)
  * ------------------------------------------------------------------
+ * Account system, Melvor-style:
+ *   • Players register with EMAIL + PASSWORD (stored as a salted,
+ *     stretched SHA-256 hash — never the raw password).
+ *   • Progress uploads carry a SESSION TOKEN issued at login; the
+ *     backend only accepts writes from the row's own session, so
+ *     progress is tied to the email account and nobody can update
+ *     someone else's row.
+ *   • "Sign in with Google" remains available as an alternative; those
+ *     accounts are verified via Google's tokeninfo endpoint.
+ *
  * One-time setup:
- *   1. Create a new Google Sheet at sheets.google.com
- *      (suggested name: "Mossword leaderboard").
- *   2. Extensions → Apps Script. Delete the sample code and paste
- *      this whole file. Press Ctrl/Cmd+S.
- *   3. Deploy → New deployment → Web app.
- *        Description:  mossword leaderboard
- *        Execute as:   Me (your account)
- *        Who has access: Anyone
- *      Click Deploy, authorise, and copy the Web app URL
- *      (ends in /exec).
- *   4. Paste that URL into ENDPOINT in game-net.js and push.
+ *   1. Create a Google Sheet (e.g. "Mossword leaderboard").
+ *   2. Extensions → Apps Script, paste this file, save.
+ *   3. Deploy → New deployment → Web app (Execute as: Me,
+ *      Who has access: Anyone). Copy the /exec URL → ENDPOINT in
+ *      game-net.js.
+ *   4. Optional: Google Cloud OAuth client ID (Web application, JS
+ *      origin https://cdtorresq-design.github.io) → OAUTH_CLIENT_ID
+ *      here and in game-net.js. Re-deploy a new version after edits.
  *
- * Sign-in (required for uploads):
- *   5. In Google Cloud Console create an OAuth 2.0 Client ID
- *      (Web application) with JS origin
- *      https://cdtorresq-design.github.io — paste the same client ID
- *      into OAUTH_CLIENT_ID below AND into game-net.js, then push.
- *      After changing code here: Deploy → Manage deployments →
- *      Edit (pencil) → Version: New → Deploy.
+ * Password reset: edit the row in the Sheet (clear salt/hash/session)
+ * or delete it so the player can register again.
  *
- * Security: every upload must carry a Google access token. The token
- * is verified against Google's tokeninfo endpoint, and the write is
- * accepted only when the token's account (sub) matches the claimed
- * row id. Scores cannot be updated without the player's own Google
- * sign-in, so nobody can type their way onto someone else's row.
- * Cloud saves ("save" column) can only be READ back with a fresh
- * token for the same account.
- *
- * The Sheet keeps ONE row per player (updated in place):
- *   id | email | name | totalLevel | combatRank | kills | goldEarned
- *   | items | skills | styles | updated | save
- * The email and save columns are for the sheet owner / the owning
- * player only — neither is returned by the public board.
+ * The Sheet keeps ONE row per player:
+ *   id | email | salt | hash | session | created | name | totalLevel
+ *   | combatRank | kills | goldEarned | items | skills | styles
+ *   | updated | save
+ * email/salt/hash/session/save are private — never returned publicly.
  */
 
 var SHEET_NAME = 'scores';
-var COLUMNS = ['id', 'email', 'name', 'totalLevel', 'combatRank', 'kills', 'goldEarned', 'items', 'skills', 'styles', 'updated', 'save'];
+var COLUMNS = ['id', 'email', 'salt', 'hash', 'session', 'created', 'name', 'totalLevel', 'combatRank', 'kills', 'goldEarned', 'items', 'skills', 'styles', 'updated', 'save'];
+var PRIVATE = { email: true, salt: true, hash: true, session: true, save: true };
+var ITERATIONS = 2000;
+var MIN_PASSWORD = 6;
 
-/* Optional but recommended: the OAuth Web client ID from step 5.
-   When set, tokens minted for other apps are rejected. */
+/* Optional: OAuth client ID for the Google sign-in option. */
 var OAUTH_CLIENT_ID = '';
 
 function sheet_() {
@@ -56,8 +52,6 @@ function sheet_() {
   return sh;
 }
 
-/* Older deployments may predate newer columns (e.g. "save"); add any
-   missing headers so writes never break. */
 function ensureColumns_(sh) {
   var last = Math.max(sh.getLastColumn(), 1);
   var header = sh.getRange(1, 1, 1, last).getValues()[0];
@@ -75,9 +69,63 @@ function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function jsonpable_(payload, cb) {
+  if (cb) {
+    cb = String(cb).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 40);
+    return ContentService.createTextOutput(cb + '(' + JSON.stringify(payload) + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return out_(payload);
+}
+
+function emailOk_(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '')) && String(email).length <= 80;
+}
+
+function passwordOk_(password) {
+  return typeof password === 'string' && password.length >= MIN_PASSWORD && password.length <= 128;
+}
+
+function toHex_(bytes) {
+  return bytes.map(function (b) { var h = (b & 0xff).toString(16); return h.length < 2 ? '0' + h : h; }).join('');
+}
+
+function hashPassword_(password, salt) {
+  var s = String(salt) + ':' + String(password);
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  for (var i = 1; i < ITERATIONS; i++) {
+    digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, toHex_(digest) + ':' + String(salt), Utilities.Charset.UTF_8);
+  }
+  return toHex_(digest);
+}
+
+function randomToken_(len) {
+  var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  var out = '';
+  for (var i = 0; i < (len || 40); i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+  return out;
+}
+
+function findRow_(sh, key) {
+  var want = String(key || '').toLowerCase();
+  if (!want) return null;
+  var values = sh.getDataRange().getValues();
+  var header = values.shift();
+  var emailCol = header.indexOf('email');
+  var idCol = header.indexOf('id');
+  for (var i = 0; i < values.length; i++) {
+    var email = String(values[i][emailCol]).toLowerCase();
+    var id = String(values[i][idCol]).toLowerCase();
+    if (email === want || (idCol >= 0 && id === want)) {
+      return { row: i + 2, header: header, data: values[i] };
+    }
+  }
+  return null;
+}
+
 /* GET
-   ?action=board                → the public board (also JSONP via &callback=)
-   ?action=load&id&token        → your own cloud save (token-verified) */
+   ?action=board               → the public board (also JSONP via &callback=)
+   ?action=load&id&token       → your own cloud save (session or Google token) */
 function doGet(e) {
   var params = (e && e.parameter) || {};
   if (params.action === 'load') return loadSave_(params);
@@ -88,7 +136,7 @@ function doGet(e) {
   var board = values.map(function (row) {
     var o = {};
     header.forEach(function (h, i) {
-      if (h === 'email' || h === 'save') return; // private columns
+      if (PRIVATE[h]) return; // private columns stay in the Sheet
       o[h] = row[i];
     });
     o.skills = parseJson_(o.skills, {});
@@ -99,100 +147,174 @@ function doGet(e) {
     return o;
   });
   var payload = { ok: true, board: board };
-  var cb = params.callback;
-  if (cb) {
-    cb = String(cb).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 40);
-    return ContentService.createTextOutput(cb + '(' + JSON.stringify(payload) + ');')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return out_(payload);
+  return jsonpable_(payload, params.callback);
 }
 
-/* Return the caller's own cloud save. Requires a fresh Google token
-   whose account matches the requested id. */
+/* Return the caller's own cloud save. Email accounts use their session
+   token; Google accounts use a fresh Google access token. */
 function loadSave_(params) {
   var sh = sheet_();
-  var info = verifyGoogle_(params.token);
-  if (!info) return out_({ ok: false, error: 'unauthorized' });
-  var id = String(params.id || '');
-  if (!/^[A-Za-z0-9_-]{6,32}$/.test(id) || String(info.sub) !== id) {
-    return out_({ ok: false, error: 'identity mismatch' });
-  }
-  var values = sh.getDataRange().getValues();
-  var header = values.shift();
-  var idCol = header.indexOf('id');
+  var found = findRow_(sh, params.id);
+  if (!found) return jsonpable_({ ok: true, save: '', updated: '' }, params.callback);
+  var header = found.header;
+  var sessionCol = header.indexOf('session');
   var saveCol = header.indexOf('save');
   var updatedCol = header.indexOf('updated');
-  for (var i = 0; i < values.length; i++) {
-    if (String(values[i][idCol]) === id) {
-      var save = saveCol >= 0 ? String(values[i][saveCol] || '') : '';
-      var updated = updatedCol >= 0 ? values[i][updatedCol] : '';
-      updated = updated instanceof Date ? updated.toISOString() : String(updated || '');
-      if (!save) return out_({ ok: true, save: '', updated: '' });
-      return jsonpable_({ ok: true, save: save.slice(0, 48000), updated: updated }, params.callback);
-    }
+  var authOk = false;
+  if (found.data[sessionCol] && String(params.token) === String(found.data[sessionCol])) authOk = true;
+  if (!authOk) {
+    var ginfo = verifyGoogle_(params.token);
+    if (ginfo && String(ginfo.email || '').toLowerCase() === String(found.data[header.indexOf('email')]).toLowerCase()) authOk = true;
   }
-  return jsonpable_({ ok: true, save: '', updated: '' }, params.callback);
+  if (!authOk) return jsonpable_({ ok: false, error: 'unauthorized' }, params.callback);
+  var save = saveCol >= 0 ? String(found.data[saveCol] || '') : '';
+  var updated = updatedCol >= 0 ? found.data[updatedCol] : '';
+  updated = updated instanceof Date ? updated.toISOString() : String(updated || '');
+  return jsonpable_({ ok: true, save: save.slice(0, 48000), updated: updated }, params.callback);
 }
 
-function jsonpable_(payload, cb) {
-  if (cb) {
-    cb = String(cb).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 40);
-    return ContentService.createTextOutput(cb + '(' + JSON.stringify(payload) + ');')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return out_(payload);
-}
-
-/* POST { action:'submit', token, id, name, ..., save } → verified upsert. */
+/* POST actions:
+   register {email, password, name}  → creates the account, returns session
+   login    {email, password}        → verifies, returns session + cloud save
+   logout   {email, token}           → clears the session
+   submit   {id, token, name, ...}   → verified upsert (session or Google token) */
 function doPost(e) {
   var sh = sheet_();
   try {
     var body = JSON.parse(e.postData.contents);
-    if (!body || body.action !== 'submit' || !/^[A-Za-z0-9_-]{6,32}$/.test(String(body.id || ''))) {
-      return out_({ ok: false, error: 'bad request' });
-    }
-    var info = verifyGoogle_(body.token);
-    if (!info) return out_({ ok: false, error: 'unauthorized' });
-    if (String(info.sub) !== String(body.id)) return out_({ ok: false, error: 'identity mismatch' });
-
-    var values = sh.getDataRange().getValues();
-    var header = values.shift();
-    var idCol = header.indexOf('id');
-    var record = COLUMNS.map(function (col) {
-      switch (col) {
-        case 'id': return String(body.id);
-        case 'email': return String(info.email || '').slice(0, 80);
-        case 'name': return String(body.name || 'Nameless Guild').slice(0, 20);
-        case 'skills': return JSON.stringify(sanitizeObj_(body.skills));
-        case 'styles': return JSON.stringify(sanitizeObj_(body.styles));
-        case 'updated': return new Date(Number(body.updated) || Date.now()).toISOString();
-        case 'save': return sanitizeSave_(body.save);
-        default: return Math.max(0, Math.floor(Number(body[col]) || 0));
-      }
-    });
-    var rowAt = -1;
-    for (var i = 0; i < values.length; i++) {
-      if (String(values[i][idCol]) === record[0]) { rowAt = i + 2; break; }
-    }
-    if (rowAt > 0) sh.getRange(rowAt, 1, 1, COLUMNS.length).setValues([record]);
-    else sh.appendRow(record);
-    return out_({ ok: true });
+    var action = body && body.action;
+    if (action === 'register') return doRegister_(sh, body);
+    if (action === 'login') return doLogin_(sh, body);
+    if (action === 'logout') return doLogout_(sh, body);
+    if (action === 'submit') return doSubmit_(sh, body);
+    return out_({ ok: false, error: 'unknown action' });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   }
 }
 
-/* Only accept well-formed Mossword saves, size-capped. */
-function sanitizeSave_(save) {
-  if (typeof save !== 'string') return '';
-  if (save.length < 2 || save.length > 48000) return '';
-  if (save.charAt(0) !== '{' || save.charAt(save.length - 1) !== '}') return '';
-  if (save.indexOf('"version":2') < 0 && save.indexOf('"version": 2') < 0) return '';
-  return save;
+function doRegister_(sh, body) {
+  var email = String(body.email || '').trim().toLowerCase();
+  if (!emailOk_(email)) return out_({ ok: false, error: 'Enter a valid email address.' });
+  if (!passwordOk_(body.password)) return out_({ ok: false, error: 'Password must be at least ' + MIN_PASSWORD + ' characters.' });
+  if (findRow_(sh, email)) return out_({ ok: false, error: 'That email is already registered. Sign in instead.' });
+  var salt = randomToken_(16);
+  var hash = hashPassword_(body.password, salt);
+  var session = randomToken_(40);
+  var name = String(body.name || email.split('@')[0]).replace(/[<>]/g, '').slice(0, 20) || 'Nameless Guild';
+  var record = COLUMNS.map(function (col) {
+    switch (col) {
+      case 'id': return randomToken_(12);
+      case 'email': return email;
+      case 'salt': return salt;
+      case 'hash': return hash;
+      case 'session': return session;
+      case 'created': return new Date().toISOString();
+      case 'name': return name;
+      case 'updated': return new Date().toISOString();
+      case 'save': return '';
+      default: return 0;
+    }
+  });
+  sh.appendRow(record);
+  return out_({ ok: true, id: record[COLUMNS.indexOf('id')], token: session, name: name, save: '', updated: '' });
 }
 
-/* Verify a Google access token; returns {sub, email, ...} or null. */
+function doLogin_(sh, body) {
+  var email = String(body.email || '').trim().toLowerCase();
+  if (!emailOk_(email)) return out_({ ok: false, error: 'Enter a valid email address.' });
+  var found = findRow_(sh, email);
+  if (!found) return out_({ ok: false, error: 'No account with that email. Create one first.' });
+  var header = found.header;
+  var saltCol = header.indexOf('salt');
+  var hashCol = header.indexOf('hash');
+  var sessionCol = header.indexOf('session');
+  var nameCol = header.indexOf('name');
+  var saveCol = header.indexOf('save');
+  var updatedCol = header.indexOf('updated');
+  if (!found.data[saltCol] || !found.data[hashCol]) {
+    return out_({ ok: false, error: 'That account has no password set. Ask the keeper to reset it.' });
+  }
+  if (hashPassword_(body.password, found.data[saltCol]) !== String(found.data[hashCol])) {
+    return out_({ ok: false, error: 'Wrong password. Try again.' });
+  }
+  var session = randomToken_(40);
+  sh.getRange(found.row, sessionCol + 1).setValue(session);
+  var save = saveCol >= 0 ? String(found.data[saveCol] || '') : '';
+  var updated = updatedCol >= 0 ? found.data[updatedCol] : '';
+  updated = updated instanceof Date ? updated.toISOString() : String(updated || '');
+  return out_({
+    ok: true,
+    id: String(found.data[header.indexOf('id')]),
+    token: session,
+    name: String(found.data[nameCol] || 'Nameless Guild').slice(0, 20),
+    save: save.slice(0, 48000),
+    updated: updated
+  });
+}
+
+function doLogout_(sh, body) {
+  var found = findRow_(sh, body.email);
+  if (found) {
+    var sessionCol = found.header.indexOf('session');
+    sh.getRange(found.row, sessionCol + 1).setValue('');
+  }
+  return out_({ ok: true });
+}
+
+function doSubmit_(sh, body) {
+  if (!body || !/^[A-Za-z0-9_.@-]{6,80}$/.test(String(body.id || ''))) {
+    return out_({ ok: false, error: 'bad request' });
+  }
+  var found = findRow_(sh, body.id);
+  if (!found) {
+    // Google accounts: no email row exists yet → create one from the token
+    var ginfo = verifyGoogle_(body.token);
+    if (!ginfo) return out_({ ok: false, error: 'unauthorized' });
+    if (String(ginfo.email || '').toLowerCase() !== String(body.id).toLowerCase()) {
+      return out_({ ok: false, error: 'identity mismatch' });
+    }
+    writeScore_(sh, null, body, ginfo.email);
+    return out_({ ok: true });
+  }
+  var header = found.header;
+  var sessionCol = header.indexOf('session');
+  var authOk = false;
+  if (found.data[sessionCol] && String(body.token) === String(found.data[sessionCol])) authOk = true;
+  if (!authOk) {
+    var g2 = verifyGoogle_(body.token);
+    if (g2 && String(g2.email || '').toLowerCase() === String(found.data[header.indexOf('email')]).toLowerCase()) authOk = true;
+  }
+  if (!authOk) return out_({ ok: false, error: 'unauthorized' });
+  writeScore_(sh, found, body, null);
+  return out_({ ok: true });
+}
+
+function writeScore_(sh, found, body, googleEmail) {
+  var header = found ? found.header : COLUMNS;
+  var rowAt = found ? found.row : -1;
+  var email = found ? String(found.data[header.indexOf('email')]) : String(googleEmail || body.id);
+  var record = COLUMNS.map(function (col) {
+    switch (col) {
+      case 'id': return String(body.id);
+      case 'email': return email;
+      case 'salt': return found ? found.data[header.indexOf('salt')] || '' : '';
+      case 'hash': return found ? found.data[header.indexOf('hash')] || '' : '';
+      case 'session': return found ? found.data[header.indexOf('session')] || '' : '';
+      case 'created': return found ? found.data[header.indexOf('created')] || '' : new Date().toISOString();
+      case 'name': return String(body.name || 'Nameless Guild').slice(0, 20);
+      case 'skills': return JSON.stringify(sanitizeObj_(body.skills));
+      case 'styles': return JSON.stringify(sanitizeObj_(body.styles));
+      case 'updated': return new Date(Number(body.updated) || Date.now()).toISOString();
+      case 'save': return sanitizeSave_(body.save);
+      default: return Math.max(0, Math.floor(Number(body[col]) || 0));
+    }
+  });
+  if (rowAt > 0) sh.getRange(rowAt, 1, 1, COLUMNS.length).setValues([record]);
+  else sh.appendRow(record);
+}
+
+/* Google OAuth token check (for the "Sign in with Google" option). */
 function verifyGoogle_(token) {
   if (!token || String(token).length > 4096) return null;
   try {

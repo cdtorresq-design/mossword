@@ -1,6 +1,6 @@
 # Mossword — Deepwood Guild
 
-A cozy, dark-green **idle** browser game about seven linked gathering trades, three combat styles, gear and potions — gated behind a quick **Google sign-in** that protects your save and your spot on the global leaderboard. No build step, no dependencies, no server code.
+A cozy, dark-green **idle** browser game about seven linked gathering trades, three combat styles, gear and potions — gated behind a quick **email account** (with optional Google sign-in) that protects your save and your spot on the global leaderboard. No build step, no dependencies, no server code.
 
 **Play online:** https://cdtorresq-design.github.io/mossword/
 
@@ -84,35 +84,26 @@ Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an 
 
 The 🏆 trophy in the top bar opens a worldwide board ranked by **total gathering level** (then combat rank, then kills). While signed in and syncing, every player's progress uploads automatically — roughly once a minute while playing, after long absences, and when the tab closes — so the board is always a live snapshot of everyone's current guild.
 
-- **Sign-in is required to play** (see the camp gate). Uploads carry a verified Google token; the Sheet backend accepts a write only when the token's account matches the row being updated. Nobody can update another player's score by typing an ID.
-- **Cloud save:** each upload also stores your full save in the Sheet, bound to your Google account. The board's "Your entry" panel has a **Restore** button, and signing in on a new device automatically offers the newer cloud copy. Only your own account can read your save back.
-- Scores show a guild name (up to 20 letters, defaults to your Google name); any player can pause syncing from the board's "Your entry" panel. Signing out re-locks the camp gate.
+- **Accounts are email + password**, Melvor-style: players register on the camp gate, and progress is tied to that email account. Passwords are stored only as salted, stretched SHA-256 hashes; every upload carries a **session token** the server issued at login, and the Sheet backend accepts a write only from the row's own session — nobody can update another player's score.
+- **Cloud save:** each upload also stores the full save under the account. The board's "Your entry" panel has a **Restore** button, a newer cloud copy found on sign-in prompts a restore dialog, and a fresh browser adopts the account's cloud save automatically. Only the owning session can read the save back.
+- **Sign in with Google** remains available as an alternative on the gate (optional; needs an OAuth client ID). If someone registers with their Gmail address, signing in with Google lands on the same row.
+- Scores show a guild name (up to 20 letters, defaults to the email prefix); any player can pause syncing, and signing out re-locks the camp gate.
+- **Forgot password:** the keeper edits the account's row in the Sheet (clear the `salt`/`hash`/`session` cells or delete the row) so the player can register again.
 
-### One-time setup (~10 minutes)
+### One-time setup (~5 minutes, only you can do this)
 
-The board needs two free Google pieces: a Sheet to store scores and an OAuth client ID for sign-in.
-
-**A. Score storage (Google Sheet)**
+The account system lives in your Google Sheet — GitHub Pages itself can't store anything:
 
 1. Create a Google Sheet (e.g. "Mossword leaderboard").
 2. **Extensions → Apps Script**, delete the sample code, paste the contents of [`apps-script/Code.gs`](apps-script/Code.gs), save.
 3. **Deploy → New deployment → Web app** with *Execute as: Me* and *Who has access: Anyone*. Authorise and copy the Web app URL (it ends in `/exec`).
-4. Paste that URL into `ENDPOINT` at the top of [`game-net.js`](game-net.js).
+4. Paste that URL into `ENDPOINT` at the top of [`game-net.js`](game-net.js), commit and push.
 
-**B. Google sign-in (OAuth client ID) — required, the camp gate depends on it**
+That's it — email registration and sign-in now work with no further setup.
 
-1. Go to [console.cloud.google.com](https://console.cloud.google.com/), create (or pick) a project.
-2. **APIs & Services → OAuth consent screen**: choose *External*, app name `Mossword`, your email; save. (Leave it in *Testing* and add your friends' Google addresses as test users, or press *Publish app*.)
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**. Under *Authorized JavaScript origins* add:
-   - `https://cdtorresq-design.github.io`
-   - `http://127.0.0.1:4173` (only for local testing)
-   No redirect URI is needed.
-4. Copy the client ID (ends in `.apps.googleusercontent.com`) and paste it into:
-   - `OAUTH_CLIENT_ID` at the top of [`game-net.js`](game-net.js)
-   - `OAUTH_CLIENT_ID` at the top of `apps-script/Code.gs` (recommended — rejects tokens minted by other apps)
-5. If the Apps Script was already deployed, re-deploy a new version: **Deploy → Manage deployments → Edit → Version: New**.
+**Optional — the Google sign-in button:** create an OAuth 2.0 Client ID (*Web application*) at [console.cloud.google.com](https://console.cloud.google.com/) with *Authorized JavaScript origins* `https://cdtorresq-design.github.io` (plus `http://127.0.0.1:4173` for local testing), and paste the client ID into `OAUTH_CLIENT_ID` in both `game-net.js` and `Code.gs`, then re-deploy the script (new version). Without it, the gate simply shows only the email form.
 
-Commit and push. Until both pieces are configured, the camp gate stays shut with an explanatory notice — with `REQUIRE_LOGIN = false` at the top of `game-net.js` you can reopen the game without sign-in at any time.
+Note the board still can't stop a signed-in player from *playing badly on purpose* — it guarantees each row is written only by its own account.
 
 ## Features
 

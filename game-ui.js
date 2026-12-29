@@ -1181,27 +1181,80 @@
     document.body.classList.add('is-gated');
     document.title = 'Sign in — Mossword';
     const reason = App.net.gateReason();
-    const unlinked = reason === 'unlinked';
+    if (reason === 'unlinked') {
+      gate.hidden = false;
+      gate.innerHTML = `<div class="gate-card">
+        <span class="gate-mark" aria-hidden="true">${BRAND_MARK}</span>
+        <h1>Welcome to <em>Mossword</em></h1>
+        <p>The guild keeper has not linked the account server yet, so the camp gate stays shut. Deploy the leaderboard Sheet (steps in the README) and paste its URL into <code>game-net.js</code> to open it.</p>
+        <p class="gate-status">The gate reopens once the account server is linked.</p>
+        <p class="gate-note">Mossword keeps your progress in this browser. Linking the server additionally gives every player an email account with a verified cloud save and a global leaderboard entry.</p>
+      </div>`;
+      return;
+    }
     gate.hidden = false;
-    gate.innerHTML = `<div class="gate-card">
-      <span class="gate-mark" aria-hidden="true">${BRAND_MARK}</span>
-      <h1>Welcome to <em>Mossword</em></h1>
-      <p>${unlinked
-        ? 'The guild keeper has not linked Google sign-in yet, so the camp gate stays shut. Add an OAuth client ID in <code>game-net.js</code> (steps in the README) to open it.'
-        : 'Sign in with your Google account to enter the camp. Your progress is bound to your account: only you can update your leaderboard row, and a cloud save follows you to any device.'}</p>
-      ${unlinked ? '' : `<button class="btn btn-primary gate-btn" type="button" data-gate-sign-in>${icon('sparkle')} Sign in with Google</button>`}
-      <p class="gate-status" id="gate-status">${unlinked ? 'The gate reopens once sign-in is linked.' : 'Your browser save is safe either way — signing in adds the cloud copy.'}</p>
-      <p class="gate-note">Mossword keeps your progress in this browser. Signing in with Google additionally keeps a verified cloud save and your global leaderboard entry.</p>
-    </div>`;
-    gate.querySelectorAll('[data-gate-sign-in]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        btn.disabled = true;
-        const status = gate.querySelector('#gate-status');
-        if (status) status.textContent = 'Opening Google sign-in…';
-        App.net.signIn();
-        later(() => { if (btn.isConnected) btn.disabled = false; }, 1200);
+    let tab = 'signin';
+    const render = () => {
+      gate.innerHTML = `<div class="gate-card">
+        <span class="gate-mark" aria-hidden="true">${BRAND_MARK}</span>
+        <h1>Welcome to <em>Mossword</em></h1>
+        <p class="gate-lead">Create a free account with your email — your progress is tied to it, backed up to the cloud, and follows you to any device.</p>
+        <div class="gate-tabs">
+          <button class="gate-tab ${tab === 'signin' ? 'is-on' : ''}" type="button" data-gate-tab="signin">Sign in</button>
+          <button class="gate-tab ${tab === 'register' ? 'is-on' : ''}" type="button" data-gate-tab="register">Create account</button>
+        </div>
+        <form class="gate-form" id="gate-form" novalidate>
+          <label class="gate-field"><span>Email</span><input id="gate-email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="gate-field"><span>Password</span><input id="gate-pass" type="password" autocomplete="${tab === 'signin' ? 'current-password' : 'new-password'}" placeholder="At least 6 characters"></label>
+          <div id="gate-extra" ${tab === 'register' ? '' : 'hidden'}>
+            <label class="gate-field"><span>Confirm password</span><input id="gate-pass2" type="password" autocomplete="new-password" placeholder="Repeat your password"></label>
+            <label class="gate-field"><span>Guild name <small>(optional)</small></span><input id="gate-name" type="text" maxlength="20" placeholder="Nameless Guild"></label>
+          </div>
+          <p class="gate-status" id="gate-status"></p>
+          <button class="btn btn-primary gate-btn" id="gate-submit" type="submit">${tab === 'signin' ? 'Enter the camp' : 'Create account'}</button>
+        </form>
+        <div class="gate-or"><span>or</span></div>
+        ${App.net.hasGoogle() ? `<button class="btn btn-ghost gate-btn" type="button" data-gate-google>${icon('sparkle')} Sign in with Google</button>` : ''}
+        <p class="gate-note">Email accounts and Google accounts are kept separately. Forgot your password? The keeper can reset it in the leaderboard Sheet.</p>
+      </div>`;
+      gate.querySelectorAll('[data-gate-tab]').forEach((b) => {
+        b.addEventListener('click', () => { tab = b.dataset.gateTab; render(); });
       });
-    });
+      const form = gate.querySelector('#gate-form');
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = gate.querySelector('#gate-email').value.trim();
+        const pass = gate.querySelector('#gate-pass').value;
+        const status = gate.querySelector('#gate-status');
+        const btn = gate.querySelector('#gate-submit');
+        status.textContent = tab === 'signin' ? 'Signing in…' : 'Creating your account…';
+        btn.disabled = true;
+        const done = (err) => {
+          btn.disabled = false;
+          if (err) status.textContent = err;
+        };
+        if (tab === 'signin') {
+          App.net.loginAccount(email, pass, done);
+        } else {
+          const pass2 = gate.querySelector('#gate-pass2').value;
+          if (pass !== pass2) { status.textContent = 'The two passwords do not match.'; btn.disabled = false; return; }
+          if (pass.length < 6) { status.textContent = 'Password must be at least 6 characters.'; btn.disabled = false; return; }
+          const name = gate.querySelector('#gate-name').value.trim();
+          App.net.registerAccount(email, pass, name || undefined, done);
+        }
+      });
+      const gbtn = gate.querySelector('[data-gate-google]');
+      if (gbtn) {
+        gbtn.addEventListener('click', () => {
+          gbtn.disabled = true;
+          NET.signIn();
+          later(() => { if (gbtn.isConnected) gbtn.disabled = false; }, 1200);
+        });
+      }
+      const first = gate.querySelector('#gate-email');
+      if (first) first.focus({ preventScroll: true });
+    };
+    render();
   }
 
   function hideGate() {
@@ -1253,15 +1306,39 @@
     engineOn = false;
   }
 
+  function withCloudSave(cb) {
+    // The login response may already carry the cloud save; otherwise fetch it.
+    if (App.net && App.net.pendingCloud) {
+      const pending = App.net.pendingCloud;
+      App.net.pendingCloud = null;
+      cb(pending);
+      return;
+    }
+    if (App.net && typeof App.net.cloudInfo === 'function') App.net.cloudInfo(cb);
+    else cb(null);
+  }
+
   function maybeOfferCloudRestore() {
-    if (!App.net || typeof App.net.cloudInfo !== 'function') return;
-    App.net.cloudInfo((cloud) => {
+    if (!App.net) return;
+    withCloudSave((cloud) => {
       if (!cloud || !cloud.save) return;
       let parsed;
       try { parsed = JSON.parse(cloud.save); } catch (err) { return; }
       if (!parsed || parsed.version !== 2) return;
-      const localTime = C.state.lastSeen || 0;
+      const st = C.state;
+      const localTime = st.lastSeen || 0;
       const cloudTime = parsed.lastSeen || 0;
+      // A fresh browser (never played) adopts the cloud save silently.
+      const freshLocal = st.stats.strikes === 0 && st.stats.kills === 0 && st.gold === 0 &&
+        SKILL_ORDER.every((id) => (st.skills[id] && st.skills[id].level) === 1);
+      if (freshLocal && (parsed.stats.strikes > 0 || parsed.gold > 0 || SKILL_ORDER.some((id) => (parsed.skills[id] && parsed.skills[id].level) > 1))) {
+        if (App.net.applyCloudSave(cloud.save)) {
+          renderRoute();
+          syncChrome();
+          showToast('sparkle', 'Cloud save restored', 'Your account\'s progress is back on this device.');
+        }
+        return;
+      }
       if (cloudTime <= localTime + 30000) return; // local progress is current or newer
       openCloudRestoreModal();
     });
@@ -1289,10 +1366,10 @@
 
   function openCloudRestoreModal() {
     if (!App.net || !App.net.signedIn || !App.net.signedIn()) {
-      showToast('info', 'Sign in first', 'Cloud saves are bound to your Google account.');
+      showToast('info', 'Sign in first', 'Cloud saves are bound to your account.');
       return;
     }
-    App.net.cloudInfo((cloud) => {
+    withCloudSave((cloud) => {
       if (!cloud || !cloud.save) {
         showToast('info', 'No cloud save yet', 'Your progress is uploaded with your next sync — give it a minute of play time.');
         return;
@@ -1308,7 +1385,7 @@
   }
 
   function performCloudRestore() {
-    App.net.cloudInfo((cloud) => {
+    withCloudSave((cloud) => {
       if (!cloud || !cloud.save) {
         showToast('info', 'Cloud save unavailable', 'Nothing was changed — your current progress is intact.');
         return;
