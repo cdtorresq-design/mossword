@@ -1134,7 +1134,7 @@
      Boot
      ------------------------------------------------------------ */
 
-  function init() {
+  async function init() {
     const els = C.els;
     els.view = $('#view');
     els.topGold = $('#top-gold');
