@@ -1254,7 +1254,7 @@
       if (gbtn) {
         gbtn.addEventListener('click', () => {
           gbtn.disabled = true;
-          NET.signIn();
+          App.net.signIn();
           later(() => { if (gbtn.isConnected) gbtn.disabled = false; }, 1200);
         });
       }
