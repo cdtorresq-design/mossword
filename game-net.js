@@ -113,10 +113,14 @@
     return !!(AUTH.sub && clientId());
   }
 
-  /* Keeper (debug) account — fast actions, maxed skills, tile editor. */
+  /* Keeper (debug) account — fast actions, maxed skills, tile editor.
+     Works for both the email login and the Google sign-in. */
   const DEBUG_EMAIL = 'cdtorresq@gmail.com';
   function isDebug() {
-    return signedIn() && AUTH.mode === 'email' && String(AUTH.email).toLowerCase() === DEBUG_EMAIL;
+    if (!signedIn()) return false;
+    return AUTH.mode === 'google'
+      ? String(AUTH.email).toLowerCase() === DEBUG_EMAIL || String(accountId()).toLowerCase() === DEBUG_EMAIL
+      : String(AUTH.email).toLowerCase() === DEBUG_EMAIL;
   }
 
   // Login-gate helpers (game-ui builds the gate screen from these).
