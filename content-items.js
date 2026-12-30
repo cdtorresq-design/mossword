@@ -26,9 +26,9 @@
   const VALUE_MULT = { helmet: 1.15, shoulder: 1, chest: 1.45, hands: 1.05, belt: 1, boots: 1.05, ring: 1.15, trinket: 1.25 };
 
   const ITEMS = {};
-  const SLOT_KEYS = Object.keys(SLOT_LABEL);
+  const GEAR_KEYS = ['helmet', 'shoulder', 'chest', 'hands', 'belt', 'boots', 'ring', 'trinket'];
   for (let t = 1; t <= 6; t++) {
-    SLOT_KEYS.forEach((slot) => {
+    GEAR_KEYS.forEach((slot) => {
       const stats = {
         atk: (slot === 'hands' || slot === 'ring') ? t : slot === 'trinket' ? Math.ceil(t / 2) : slot === 'shoulder' ? Math.floor(t / 2) : 0,
         def: Math.floor(t * DEF_MULT[slot]),

@@ -275,6 +275,22 @@
     </button>`;
   }
 
+  function potionSlotHtml(slotId) {
+    const belt = potionSlot(slotId);
+    if (!belt.potion) {
+      return `<div class="equip-slot equip-slot-potion is-empty" data-slot="${slotId}">
+        <span class="equip-slot-icon" aria-hidden="true">${icon('potion')}</span>
+        <span class="equip-slot-info"><small>${slotLabel(slotId)}</small><strong>Empty</strong><span>Assign a brewed potion</span></span>
+      </div>`;
+    }
+    const p = belt.potion;
+    return `<button class="equip-slot equip-slot-potion is-filled" type="button" data-action="clear-potion" data-slot="${slotId}" style="--rarity:${p.color}" data-tip-potion="${p.id}" aria-label="${slotLabel(slotId)}: ${p.name}, ${belt.qty} left. Click to remove from belt.">
+      <span class="equip-slot-icon" aria-hidden="true">${icon('potion')}</span>
+      <span class="equip-slot-info"><small>${slotLabel(slotId)} ${icon('close')}</small><strong>${p.name} ×${belt.qty}</strong><span>Heals ${fmt(p.heal)} HP · auto below 50%</span></span>
+      <span class="equip-tier">T${p.tier}</span>
+    </button>`;
+  }
+
   function storageGearCell(g) {
     const item = ITEMS[g.baseId];
     if (!item) return '';

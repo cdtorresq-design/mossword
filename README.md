@@ -15,7 +15,9 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
 - **Every 5 levels** unlocks a new tier for gathering skills, and the running task switches to the new tier automatically.
-- Open the **satchel** (bag icon) to sell gathered goods for gold, or the **pack** (backpack icon, or `#/inventory`) to manage equipment and potions. Every trade page also keeps a small **satchel box** as its first panel (top-left) listing each tier's loot with live counts.
+- Open the **satchel** (bag icon) to sell gathered goods for gold. Every trade page also keeps a small **satchel box** as its first panel (top-left) listing each tier's loot with live counts.
+- **Tools are real gear now.** Each trade needs the right tool equipped in a hand slot — Mining a **pickaxe**, Timber an **axe**, Herbs a **herb sack**, Hunting a **bow or spear**, Butcher a **butcher knife**, Cooking a **cooking knife**, Smithing a **hammer**. Every player gets a base tool of each kind; nothing is ever auto-equipped — open the **Inventory** tab (next to Mining in the top bar), click the tool in **Storage & Inventory**, and it goes into a free hand slot. The worksite shows an **"In your hand"** cell under the action button; without the right tool the start button stays locked.
+- The **Inventory** page: an **Equipment** box on top (Right hand and Left hand first, then armour, rings, trinkets and the potion belt — click anything worn to take it off), a **Storage & Inventory** toggle below it revealing a grid of squares — hover any square to see what it is (and sell it); click gear or a tool to equip. Potions are brewed from the bar above the grid.
 - Spend gold at the **Guild Smithy** inside any gathering skill view to temper your tool. Each temper level adds **+20% action XP** and **+1 bonus good per broken node** (max level 5).
 - The **?** button explains the controls and has a two-step **Reset progress** option. Press `Esc` to close any window. The mute toggle is in the top bar.
 
@@ -154,7 +156,7 @@ https://cdtorresq-design.github.io/mossword/
 
 ## Files
 
-- `index.html` — shell, top bar (camp brand, Mining pickaxe, Timber, Herbs, Butcher, Hunting, Smithing, Combat, gold, pack, satchel, sound, help), meta tags and script load order.
+- `index.html` — shell, top bar (camp brand, Mining pickaxe, Inventory, Timber, Herbs, Butcher, Hunting, Smithing, Combat, gold, pack, satchel, sound, help), meta tags and script load order.
 - `styles.css` — theme, components, arena, pack, offline report, animations, responsive rules.
 - `data.js` — shared rules, base skill definitions (Mining, Woodcutting, Foraging), save key, icons and art helpers.
 - `content-skills.js` — complete definitions for the seven gathering trades, their tiers and the conversion chain (`inputs`).

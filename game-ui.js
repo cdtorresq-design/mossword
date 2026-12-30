@@ -674,21 +674,22 @@
   }
 
   function bindTips() {
-    const view = C.els.view;
     const selector = '[data-tip-uid],[data-tip-potion],[data-tip-good]';
-    view.addEventListener('mouseover', (e) => {
+    // Document-level so the tooltip also hides when the pointer leaves the view.
+    document.addEventListener('mouseover', (e) => {
+      if (tipEl && tipEl.contains(e.target)) return; // hovering the tooltip itself keeps it open
       const cell = e.target.closest ? e.target.closest(selector) : null;
       if (cell) {
         if (cell !== tipCell) showTip(cell);
         return;
       }
-      if (tipCell && !(tipEl && tipEl.contains(e.target))) hideTip();
+      if (tipCell) hideTip();
     });
-    view.addEventListener('focusin', (e) => {
+    document.addEventListener('focusin', (e) => {
       const cell = e.target.closest ? e.target.closest(selector) : null;
       if (cell && cell !== tipCell) showTip(cell);
     });
-    view.addEventListener('focusout', () => { hideTip(); });
+    document.addEventListener('focusout', () => { hideTip(); });
     window.addEventListener('scroll', hideTip, { passive: true });
     window.addEventListener('resize', hideTip, { passive: true });
   }
