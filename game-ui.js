@@ -1048,12 +1048,12 @@
       renderPreservingScroll();
       return;
     }
-    // Combat only happens where beasts live — the Demonic Tree, for now.
+    // Combat only happens where beasts live — the Slime Swamp, for now.
     const nav = state.navigation;
     const terrain = M.terrainAt(nav.x, nav.y);
     if (!M.combatAllowed(terrain)) {
       sfx('error');
-      showToast('compass', 'No beasts here', 'Creatures fester only at the Demonic Tree, north-east of town. Walk there on your Sailing map to fight.');
+      showToast('compass', 'No beasts here', 'The slimes fester in the Slime Swamp, south of town. Walk there on your Sailing map to fight.');
       return;
     }
     // Guild tools can't fight — only weapons (or empty hands → Unarmed) may train.

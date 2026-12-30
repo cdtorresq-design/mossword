@@ -6,7 +6,7 @@
    ringed by sandy coast and then the sea — sea tiles are visible
    but you can't stand on them until a boat exists (future).
    Where you stand decides what you can do:
-     Town / forest → timber & herbs · Demonic Tree → hunting & combat
+     Town / forest → timber & herbs · Slime Swamp → combat · Demonic Tree → dungeon later
      Old Quarry → mining · Butcher/Cooking/Smithing work anywhere.
    Sailing XP: walking costs 1 second per tile; standing on an
    unexplored tile explores it in 3 seconds — fresh ground pays
@@ -28,6 +28,7 @@
 
   // Slime Camp → the Demonic Tree: ten tiles on the corrupted ground
   // in the island's north-east, where the withered great tree stands.
+  // A dungeon will open here later — for now nothing can be done here.
   const campTiles = [
     { x: 1, y: -5 }, { x: 2, y: -5 }, { x: 3, y: -5 },
     { x: 1, y: -4 }, { x: 2, y: -4 }, { x: 3, y: -4 },
@@ -39,12 +40,21 @@
     { x: 3, y: -1 }, { x: 4, y: -1 },
     { x: 3, y: 0 }, { x: 4, y: 0 }
   ];
+  // Slime Swamp — the soggy pond lands south of town. The slimes
+  // oozing here are what you fight.
+  const swampTiles = [
+    { x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 },
+    { x: -1, y: 4 }, { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 },
+    { x: 0, y: 5 }, { x: 1, y: 5 }, { x: 2, y: 5 }
+  ];
 
   const keyOf = (x, y) => `${x},${y}`;
   const campSet = {};
   campTiles.forEach((t) => { campSet[keyOf(t.x, t.y)] = 1; });
   const quarrySet = {};
   quarryTiles.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
+  const swampSet = {};
+  swampTiles.forEach((t) => { swampSet[keyOf(t.x, t.y)] = 1; });
 
   const dist2 = (x, y) => x * x + y * y;
   // The island is big and round (matching the artwork): land reaches
@@ -61,6 +71,7 @@
     if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return 'town';
     if (campSet[keyOf(x, y)]) return 'camp';
     if (quarrySet[keyOf(x, y)]) return 'quarry';
+    if (swampSet[keyOf(x, y)]) return 'swamp';
     if (isCoastTile(x, y)) return 'coast';
     return 'forest';
   }
@@ -74,6 +85,7 @@
   const TERRAIN_LABEL = {
     town: 'Deepwood Town',
     camp: 'Demonic Tree',
+    swamp: 'Slime Swamp',
     quarry: 'Old Quarry',
     forest: 'Deepwood Forest',
     coast: 'Sandy Shore',
@@ -82,22 +94,24 @@
 
   const TERRAIN_BLURB = {
     town: 'Timber yard, herb sheds and warm beds. No beasts dare walk here.',
-    camp: 'Withered ground under the Demonic Tree. Slimes fester in the dark cracks — bring a weapon.',
+    camp: 'Withered ground under the Demonic Tree. Something stirs beneath it — a dungeon will open here later.',
+    swamp: 'A soggy maze of ponds and reeds south of town. The slimes oozing here love visitors — bring a weapon.',
     quarry: 'Iron, silver and every ore in the Deepwood sleeps under this rubble.',
     forest: 'Old oaks, willows and mossy glades. Chop timber and pick herbs anywhere here.',
     coast: 'Warm sand and drifting foam. Nothing to gather here yet.',
     sea: 'Open water. You can see it, but you need a boat to stand on it.'
   };
-  /* What each trade needs under your feet. Butcher / Cooking / Smithing
-     are processing trades — they work anywhere on the island. */
+  /* What each trade needs under your feet. Hunting is the wilds —
+     anywhere but town, the swamps and the Demonic Tree. Butcher /
+     Cooking / Smithing are processing trades — they work anywhere. */
   const GATHER_TERRAIN = {
     mining: ['quarry'],
     woodcutting: ['forest'],
     foraging: ['forest'],
-    hunting: ['camp'],
-    butcher: ['town', 'camp', 'quarry', 'forest', 'coast'],
-    cooking: ['town', 'camp', 'quarry', 'forest', 'coast'],
-    smithing: ['town', 'camp', 'quarry', 'forest', 'coast']
+    hunting: ['forest', 'coast', 'quarry'],
+    butcher: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast'],
+    cooking: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast'],
+    smithing: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast']
   };
 
   function gatherAllowed(skillId, terrain) {
@@ -106,7 +120,7 @@
   }
 
   function combatAllowed(terrain) {
-    return terrain === 'camp';
+    return terrain === 'swamp';
   }
 
   /* Sea tiles can't be stood on until a boat exists. */
@@ -119,7 +133,7 @@
     mining: 'the Old Quarry, on the eastern hill',
     woodcutting: 'a forest tile of the Deepwood',
     foraging: 'a forest tile of the Deepwood',
-    hunting: 'the Demonic Tree, north-east of town',
+    hunting: 'the wilds — forest, shore or quarry, but never town, the Slime Swamp or the Demonic Tree',
     butcher: 'anywhere on the island',
     cooking: 'anywhere on the island',
     smithing: 'anywhere on the island'
@@ -129,7 +143,7 @@
     mining: 'the Quarry',
     woodcutting: 'the Forest',
     foraging: 'the Forest',
-    hunting: 'the Demonic Tree'
+    hunting: 'the Forest'
   };
 
   function manhattan(ax, ay, bx, by) {

@@ -169,7 +169,7 @@
         <section class="panel stage-panel combat-stage ${same ? 'is-idle-active' : ''}" aria-label="Combat arena">
           <div class="stage-head">
             <div class="stage-head-left">
-              <span class="stage-pin">${icon('pin')}${areaOk ? 'Demonic Tree' : M.TERRAIN_LABEL[terrain]}</span>
+              <span class="stage-pin">${icon('pin')}${areaOk ? 'Slime Swamp' : M.TERRAIN_LABEL[terrain]}</span>
               <span class="stage-title"><span>${foe.name}</span> · Tier ${foe.tier}</span>
             </div>
             ${same
@@ -218,10 +218,10 @@
               <div class="progress is-thin">${same ? `<span data-clock="bar" style="width:0%;background:${style.accent}"></span>` : `<span style="width:0%"></span>`}</div>
             </div>
             <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" ${!areaOk && !same ? 'data-view="navigation"' : 'data-action="toggle-combat"'} ${hands.blocked && !same ? 'disabled aria-disabled="true"' : ''} aria-pressed="${!!same}">
-              ${same ? icon('stop') : icon(!areaOk ? 'compass' : hands.blocked ? 'hand' : style.icon)} <span>${same ? toggleLabel : !areaOk ? 'Walk to the Demonic Tree' : hands.blocked ? 'Hands full of tools' : toggleLabel}</span>
+              ${same ? icon('stop') : icon(!areaOk ? 'compass' : hands.blocked ? 'hand' : style.icon)} <span>${same ? toggleLabel : !areaOk ? 'Walk to the Slime Swamp' : hands.blocked ? 'Hands full of tools' : toggleLabel}</span>
             </button>
-            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : !areaOk ? 'The beasts fester at the Demonic Tree, north-east of town. Press Walk and your guild will head over the map.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
-          ${!areaOk && !same ? `<div class="loc-note is-wrong"><span class="loc-note-icon" aria-hidden="true">${icon('compass')}</span><div class="loc-note-copy"><strong>You are at ${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong><span>Combat needs the Demonic Tree — walk north-east until the ground turns dark.</span></div><button class="btn btn-ghost btn-sm" type="button" data-view="navigation" aria-label="Open the Navigation map">Map ${icon('arrowRight')}</button></div>` : ''}
+            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : !areaOk ? 'The slimes fester in the Slime Swamp, south of town. Press Walk and your guild will head over the map.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
+          ${!areaOk && !same ? `<div class="loc-note is-wrong"><span class="loc-note-icon" aria-hidden="true">${icon('compass')}</span><div class="loc-note-copy"><strong>You are at ${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong><span>Combat needs the Slime Swamp — walk south until you hear the squelching.</span></div><button class="btn btn-ghost btn-sm" type="button" data-view="navigation" aria-label="Open the Navigation map">Map ${icon('arrowRight')}</button></div>` : ''}
           </div>
         </section>
 
@@ -241,7 +241,7 @@
           </section>
 
           <section class="panel info-card quarry-card" aria-labelledby="quarry-title">
-            <div class="info-card-head">${icon('skull')}Demonic Tree beasts · combat rank ${rank}</div>
+            <div class="info-card-head">${icon('skull')}Slime Swamp beasts · combat rank ${rank}</div>
             <h3 id="quarry-title">Choose a foe</h3>
             <div class="foe-list">${foeCards}</div>
             <p class="foe-future-note">${icon('info')} ${futureCount} distant quarries — Thicket Boars, Gloomfang Wolves, the Bog Troll, the Grave Knight and the Dusk Wyrm — roam lands that future areas will open.</p>
@@ -450,7 +450,8 @@
 
     const tileMark = (t, x, y) => {
       if (t === 'town') return '<span class="tile-mark" aria-hidden="true">' + icon('pack') + '</span>';
-      if (t === 'camp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
+      if (t === 'camp') return '<span class="tile-mark" aria-hidden="true">' + icon('flame') + '</span>';
+      if (t === 'swamp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
       if (t === 'quarry') return '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>';
       return '';
     };
@@ -480,7 +481,8 @@
 
     const areas = [
       { name: 'Deepwood Town', at: '0, 0', icon: 'pack', what: 'Timber and herbs in the yards; rest and trade.' },
-      { name: 'The Demonic Tree', at: '1–3, −5…−2', icon: 'skull', what: 'Hunting and combat — four slimy residents in the withered shade.' },
+      { name: 'The Demonic Tree', at: '1–3, −5…−2', icon: 'flame', what: 'Sealed for now — a dungeon will open beneath it later.' },
+      { name: 'Slime Swamp', at: '−1–3, 3–5', icon: 'skull', what: 'Combat — the slimes oozing here love visitors.' },
       { name: 'Old Quarry', at: '3–4, −1…0', icon: 'pickaxe', what: 'All ores are mined here, Iron to Crystalum.' },
       { name: 'The Sea', at: 'around the island', icon: 'compass', what: 'Charted from the shore, sailed with a boat — one day.' }
     ].map((a) => `<div class="nav-area"><span class="nav-area-icon" aria-hidden="true">${icon(a.icon)}</span><div><strong>${a.name} <em>${a.at}</em></strong><span>${a.what}</span></div></div>`).join('');
@@ -530,8 +532,9 @@
           </div>
           <div class="map-legend">
             <span class="legend-chip t-town">${icon('pack')} Town (0, 0)</span>
-            <span class="legend-chip t-camp">${icon('skull')} Demonic Tree</span>
+            <span class="legend-chip t-camp">${icon('flame')} Demonic Tree · dungeon soon</span>
             <span class="legend-chip t-quarry">${icon('pickaxe')} Old Quarry</span>
+            <span class="legend-chip t-swamp">${icon('skull')} Slime Swamp — fight here</span>
             <span class="legend-chip t-forest">${icon('leaf')} Forest</span>
             <span class="legend-chip t-sea">≈ Sea — needs a boat</span>
           </div>
