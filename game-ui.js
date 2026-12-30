@@ -972,6 +972,12 @@
         }
         sfx('step');
         navWalkTimer = setTimeout(stepOnce, Math.max(200, ((M.NAV && M.NAV.stepSeconds) || 1) * 1000));
+      } else if (res.blocked === 'frontier') {
+        navWalkTimer = null;
+        sfx('error');
+        showToast('compass', 'Chart this ground first', 'Your guild won\'t wander into the unknown. Stand still and chart this tile (3s) — then the frontier grows.');
+        startNavExplore();
+        return;
       } else {
         navWalkTimer = null;
       }

@@ -229,10 +229,15 @@
     if (Math.abs(x) > R || Math.abs(y) > R) return { moved: false };
     const terrain = M.terrainAt(x, y);
     if (!M.canStand(terrain)) return { moved: false, blocked: 'sea' };
+    // Frontier rule: you may not travel to an uncharted tile from another
+    // uncharted tile — chart this one first, then the frontier grows.
+    const fromCharted = !!nav.visited[`${nav.x},${nav.y}`];
+    const toCharted = !!nav.visited[`${x},${y}`];
+    if (!fromCharted && !toCharted) return { moved: false, blocked: 'frontier' };
     nav.x = x;
     nav.y = y;
     saveSoon();
-    return { moved: true, terrain, explored: !!nav.visited[`${x},${y}`] };
+    return { moved: true, terrain, explored: toCharted };
   }
   /* Standing 3 seconds on an unexplored tile charts it. */
   function exploreCurrentTile() {

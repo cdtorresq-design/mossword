@@ -430,6 +430,149 @@
      Navigation view — the tiled Deepwood map
      ------------------------------------------------------------ */
 
+  /* ------------------------------------------------------------
+     Sailing view — the painted Deepwood island
+     ------------------------------------------------------------ */
+
+  const hash01 = (x, y, salt) => {
+    const v = Math.sin(x * 127.1 + y * 311.7 + (salt || 0) * 74.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+
+  function blobPath(cx, cy, rBase, wobble, seed) {
+    const N = 26;
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const wob = 0.55 * Math.sin(a * 3 + seed) + 0.32 * Math.sin(a * 5 + seed * 1.7) + 0.18 * Math.sin(a * 7 + seed * 0.6);
+      const r = rBase * (1 + wobble * wob);
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    let d = `M ${((pts[0][0] + pts[N - 1][0]) / 2).toFixed(2)} ${((pts[0][1] + pts[N - 1][1]) / 2).toFixed(2)}`;
+    for (let i = 0; i < N; i++) {
+      const p = pts[i];
+      const n = pts[(i + 1) % N];
+      d += ` Q ${p[0].toFixed(2)} ${p[1].toFixed(2)} ${((p[0] + n[0]) / 2).toFixed(2)} ${((p[1] + n[1]) / 2).toFixed(2)}`;
+    }
+    return d + ' Z';
+  }
+
+  function pine(cx, cy, s, tone) {
+    const c = tone === 'dark' ? '#274d33' : tone === 'lit' ? '#3d6a42' : '#335c3b';
+    return `<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${s})">
+      <path d="M0 .55 L-.09 .55 L-.09 .38 L.09 .38 L.09 .55 Z" fill="#5b4229"/>
+      <path d="M0 -.42 L.26 -.05 L.1 -.05 L.3 .3 L.12 .3 L.32 .58 L-.32 .58 L-.12 .3 L-.3 .3 L-.1 -.05 L-.26 -.05 Z" fill="${c}"/>
+      <path d="M0 -.42 L.26 -.05 L.1 -.05 L.02 .3 L-.12 .3 L-.05 -.05 L-.26 -.05 Z" fill="#4a7a4a" opacity=".65"/>
+    </g>`;
+  }
+
+  function house(cx, cy, s, seed) {
+    const roof = ['#a8683f', '#96593a', '#b0734a'][seed % 3];
+    return `<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${s})">
+      <rect x="-.3" y="-.02" width=".6" height=".34" rx=".04" fill="#d9c9a3"/>
+      <path d="M-.38 0 L0 -.3 L.38 0 Z" fill="${roof}"/>
+      <rect x="-.07" y=".14" width=".14" height=".22" rx=".02" fill="#6b4a32"/>
+      <rect x=".16" y=".08" width=".11" height=".11" rx=".02" fill="#f5d97a" opacity=".9"/>
+    </g>`;
+  }
+
+  function islandArt(R) {
+    const C = 7.5; // centre of the 15×15 map in map units
+    const tile = 1;
+    const land = [];
+    const details = [];
+
+    // Sea
+    land.push('<rect width="15" height="15" fill="url(#seaGrad)"/>');
+    // Waves on sea tiles (and a few coast-adjacent ones)
+    for (let y = -R; y <= R; y++) {
+      for (let x = -R; x <= R; x++) {
+        const t = M.terrainAt(x, y);
+        if (t !== 'sea') continue;
+        if (hash01(x, y, 3) < 0.55) {
+          const cx = x + C - 0.5 + hash01(x, y, 7) * 0.6;
+          const cy = y + C - 0.5 + hash01(x, y, 9) * 0.6;
+          land.push(`<path class="wave" d="M${(cx - 0.28).toFixed(2)} ${cy.toFixed(2)} q.14 -.18 .28 0 q.14 .18 .28 0" fill="none" stroke="#8fc3d8" stroke-width=".07" opacity=".55"/>`);
+        }
+      }
+    }
+
+    // Sand coast (organic blob), foam, then the green heart
+    land.push(`<path d="${blobPath(C, C, 7.05, 0.06, 2.4)}" fill="none" stroke="#d8ecf2" stroke-width=".3" opacity=".55"/>`);
+    land.push(`<path d="${blobPath(C, C, 6.95, 0.065, 2.4)}" fill="#e3cd97"/>`);
+    land.push(`<path d="${blobPath(C, C, 6.7, 0.07, 5.1)}" fill="#efe0ae"/>`);
+    land.push(`<path d="${blobPath(C, C, 6.35, 0.075, 8.9)}" fill="#3f6b44"/>`);
+    land.push(`<path d="${blobPath(C, C, 6.35, 0.075, 8.9)}" fill="none" stroke="#2f5434" stroke-width=".12" opacity=".5"/>`);
+    // a couple of grass shade patches
+    land.push(`<ellipse cx="${(C - 2.4).toFixed(2)}" cy="${(C - 1.6).toFixed(2)}" rx="1.5" ry="1" fill="#47754a" opacity=".5"/>`);
+    land.push(`<ellipse cx="${(C + 2.8).toFixed(2)}" cy="${(C + 2.2).toFixed(2)}" rx="1.8" ry="1.1" fill="#356039" opacity=".55"/>`);
+
+    // Forest: pines on tree tiles, bushes elsewhere
+    for (let y = -R; y <= R; y++) {
+      for (let x = -R; x <= R; x++) {
+        const t = M.terrainAt(x, y);
+        if (t === 'forest') {
+          const cx = x + C - 0.5 + (hash01(x, y, 11) - 0.5) * 0.4;
+          const cy = y + C - 0.5 + (hash01(x, y, 13) - 0.5) * 0.4;
+          if (M.forestHasTrees(x, y) || hash01(x, y, 17) > 0.72) {
+            details.push(pine(cx, cy, 0.62 + hash01(x, y, 19) * 0.22, hash01(x, y, 23) > 0.5 ? 'dark' : 'base'));
+          } else if (hash01(x, y, 29) > 0.62) {
+            details.push(`<ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx=".16" ry=".11" fill="#4a7a4a"/>`);
+          }
+        }
+      }
+    }
+
+    // Town: little houses around a well
+    const houses = [[-1, -1, 0], [0, -1, 1], [1, -1, 2], [-1, 0, 1], [1, 0, 0], [-1, 1, 2], [0, 1, 0], [1, 1, 1]];
+    houses.forEach(([hx, hy, seed], i) => {
+      const off = hash01(hx, hy, 31 + i) * 0.2 - 0.1;
+      details.push(house(hx + C - 0.5 + 0.5 + off, hy + C - 0.5 + 0.5 + (hash01(hx, hy, 41) - 0.5) * 0.24, 0.8, seed));
+    });
+    details.push(`<g transform="translate(${C} ${C})"><ellipse rx=".3" ry=".16" cy=".12" fill="#cfc09a"/><circle r=".14" cy="-.02" fill="#b9ac86"/><circle r=".1" cy="-.02" fill="#0f2318" opacity=".6"/></g>`);
+    // dirt path from town toward the camp
+    details.push(`<path d="M${(C + 0.4).toFixed(2)} ${C} q1.2 -.1 1.9 .1 t1.3 .25" fill="none" stroke="#c9b384" stroke-width=".16" opacity=".6" stroke-linecap="round"/>`);
+
+    // Slime camp: tents + glowing slime puddles
+    const puddles = [[3, 0], [4, 0], [3, 1], [4, 2]];
+    puddles.forEach(([px, py], i) => {
+      const cx = px + C - 0.5 + 0.5 + (hash01(px, py, 47) - 0.5) * 0.3;
+      const cy = py + C - 0.5 + 0.5 + (hash01(px, py, 53) - 0.5) * 0.3;
+      details.push(`<g class="slime-puddle"><ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx="${(0.34 + hash01(px, py, 59) * 0.1).toFixed(2)}" ry="${(0.2 + hash01(px, py, 61) * 0.08).toFixed(2)}" fill="#79c95c" opacity=".85"/><ellipse cx="${(cx - 0.06).toFixed(2)}" cy="${(cy - 0.05).toFixed(2)}" rx=".12" ry=".06" fill="#a8e07f" opacity=".9"/></g>`);
+    });
+    details.push(`<g transform="translate(${(3 + C - 0.5 + 0.5 + 0.05).toFixed(2)} ${( -2 + C - 0.5 + 0.5).toFixed(2)})"><path d="M-.3 .18 L0 -.3 L.3 .18 Z" fill="#b5926a"/><path d="M-.3 .18 L0 -.3 L0 .18 Z" fill="#8f6f4d"/><rect x="-.09" y="-.02" width=".18" height=".2" fill="#3d2c1c"/></g>`);
+    details.push(`<g transform="translate(${(4 + C - 0.5 + 0.5 + 0.05).toFixed(2)} ${(1 + C - 0.5 + 0.5).toFixed(2)})"><path d="M-.3 .18 L0 -.3 L.3 .18 Z" fill="#b5926a"/><path d="M0 -.3 L.3 .18 L0 .18 Z" fill="#8f6f4d"/><rect x="-.09" y="-.02" width=".18" height=".2" fill="#3d2c1c"/></g>`);
+
+    // Quarry: stepped grey terraces + boulders
+    const qcx = 5.5 + C - 0.5 + 0.5;
+    const qcy = 0.5 + C - 0.5 + 0.5;
+    details.push(`<g transform="translate(${qcx.toFixed(2)} ${qcy.toFixed(2)})">
+      <ellipse rx="1.05" ry=".78" fill="#8d8d85"/>
+      <ellipse rx=".8" ry=".58" cy=".04" fill="#a6a69c"/>
+      <ellipse rx=".52" ry=".36" cy=".1" fill="#b9b8ac"/>
+      <path d="M-.85 -.2 L-.55 -.5 L-.2 -.34 Z" fill="#76766e"/>
+      <path d="M.3 -.42 L.62 -.24 L.4 .02 Z" fill="#76766e"/>
+      <circle cx=".55" cy=".3" r=".13" fill="#6e6e66"/>
+      <circle cx="-.5" cy=".28" r=".11" fill="#6e6e66"/>
+    </g>`);
+
+    return `<svg class="nav-island" viewBox="0 0 15 15" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="seaGrad" cx="50%" cy="45%" r="75%">
+          <stop offset="0%" stop-color="#134260"/>
+          <stop offset="60%" stop-color="#0e3550"/>
+          <stop offset="100%" stop-color="#081d2e"/>
+        </radialGradient>
+        <radialGradient id="sandGrad" cx="50%" cy="45%" r="70%">
+          <stop offset="0%" stop-color="#e9d8a4"/>
+          <stop offset="100%" stop-color="#d8bd85"/>
+        </radialGradient>
+      </defs>
+      ${land.join('')}
+      ${details.join('')}
+    </svg>`;
+  }
+
   function navigationView() {
     const state = C.state;
     const nav = state.navigation;
@@ -444,8 +587,6 @@
       if (t === 'town') return '<span class="tile-mark" aria-hidden="true">' + icon('pack') + '</span>';
       if (t === 'camp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
       if (t === 'quarry') return '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>';
-      if (t === 'forest' && M.forestHasTrees(x, y)) return '<span class="tile-mark tile-tree" aria-hidden="true">' + icon('leaf') + '</span>';
-      if (t === 'sea') return '<span class="tile-mark tile-wave" aria-hidden="true">≈</span>';
       return '';
     };
 
@@ -464,30 +605,10 @@
       }
     }
 
-    // The island sits behind the tiles: sand ring where the coast is,
-    // green heart where the town and woods are, water all around.
-    const island = `<svg class="nav-island" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <radialGradient id="seaGrad" cx="50%" cy="50%" r="72%">
-          <stop offset="55%" stop-color="#0e2f47"/>
-          <stop offset="100%" stop-color="#081d2e"/>
-        </radialGradient>
-        <radialGradient id="grassGrad" cx="50%" cy="42%" r="65%">
-          <stop offset="0%" stop-color="#4a7a4c"/>
-          <stop offset="78%" stop-color="#38613c"/>
-          <stop offset="100%" stop-color="#2f5434"/>
-        </radialGradient>
-      </defs>
-      <rect width="100" height="100" fill="url(#seaGrad)"/>
-      ${Array.from({ length: 26 }, (_, i) => {
-        const wx = 4 + ((i * 37) % 92);
-        const wy = 3 + ((i * 53) % 94);
-        return `<path d="M${wx} ${wy} q2 -1.6 4 0 q2 1.6 4 0" fill="none" stroke="#7fb3c9" stroke-width=".55" opacity=".4"/>`;
-      }).join('')}
-      <rect x="7.2" y="7.2" width="85.6" height="85.6" rx="17" fill="#e0c98f"/>
-      <rect x="8.6" y="8.6" width="82.8" height="82.8" rx="15.5" fill="#efe0ae"/>
-      <rect x="10.4" y="10.4" width="79.2" height="79.2" rx="13.5" fill="url(#grassGrad)"/>
-    </svg>`;
+    // The island is painted to match the tiles: organic sand coast,
+    // green heart, trees on forest tiles, houses in town, tents and
+    // glowing slime puddles at the camp, stepped rock at the quarry.
+    const island = islandArt(R);
 
     const areas = [
       { name: 'Deepwood Town', at: '0, 0', icon: 'pack', what: 'Timber and herbs in the yards; rest and trade.' },
