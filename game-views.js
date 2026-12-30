@@ -179,7 +179,7 @@
           ${M.heroArt()}
           <div class="hero-chip chip-a">
             <span class="chip-icon">${icon('pickaxe')}</span>
-            <span><strong>Iron → Runite</strong>A new ore every 5 levels</span>
+            <span><strong>Iron → Crystalum</strong>A new ore every 5 levels</span>
           </div>
           <div class="hero-chip chip-b">
             <span class="chip-icon">${icon('sparkle')}</span>
@@ -231,7 +231,7 @@
             </div>
             <div class="note">
               <span class="note-icon" aria-hidden="true">${icon('sparkle')}</span>
-              <div><strong>Every five levels reveals a new tier</strong><p>Mining starts with Iron, then Silver, Gold, Mithril, Adamantite and Runite. The other trades follow the same rhythm.</p></div>
+              <div><strong>Every five levels reveals a new tier</strong><p>Mining now holds eleven ores — Iron, Silver, Gold, Mithril, Adamantite, Cobalt, Limonite, Siderite, Stibnite, Obsidian and the dark-red Crystalum. The other trades follow the same rhythm.</p></div>
             </div>
             <div class="note">
               <span class="note-icon" aria-hidden="true">${icon('coin')}</span>
@@ -329,7 +329,7 @@
         <h3 id="next-unlock-title">${allCopy[0]}</h3>
         <p class="info-desc">${allCopy[1]}</p>
         <div class="next-unlock-progress">
-          <div class="next-unlock-label"><span>All six discovered</span><strong>100%</strong></div>
+          <div class="next-unlock-label"><span>All tiers discovered</span><strong>100%</strong></div>
           <div class="progress is-gold"><span style="width:100%"></span></div>
         </div>
       </section>`;
@@ -432,7 +432,7 @@
           <div class="stage-head">
             <div class="stage-head-left">
               <span class="stage-pin">${icon('pin')}${def.sceneLabel}</span>
-              <span class="stage-title"><span class="stage-loot" aria-hidden="true">${M.lootIcon(skillId, index)}</span><span class="stage-title-name">${tier.name}</span> <span class="stage-title-idx">${idxLabel} / 06</span></span>
+              <span class="stage-title"><span class="stage-loot" aria-hidden="true">${M.lootIcon(skillId, index)}</span><span class="stage-title-name">${tier.name}</span> <span class="stage-title-idx">${idxLabel} / ${String(def.tiers.length).padStart(2, '0')}</span></span>
             </div>
             <div class="stage-head-right">
               <span class="stage-chip ${active ? 'is-live' : ''}"><b class="chip-int">${M.intervalLabel(index)}</b> <small>per action</small></span>
@@ -554,7 +554,7 @@
         <div class="help-steps">
           <div class="help-step"><span class="help-num">1</span><div><strong>Choose a trade from the top bar or camp</strong><p>The green pickaxe opens Mining, where Iron is always the first ore. Timber, Herbs, Hunting, Butcher, Cooking and Smithing work the same way with six tiers each — and the trades feed each other: the Butcher turns hunted game into cuts, Cooking turns cuts into meals, and Smithing smelts ore into bars.</p></div></div>
           <div class="help-step"><span class="help-num">2</span><div><strong>Start an idle task and let it tick</strong><p>Press Start on a trade — or begin a fight in Combat — and the action repeats by itself on a fixed timer: 3 seconds at the first tier, plus half a second for every tier after. It keeps running while you visit other tabs, and up to 8 hours of progress is simulated while you are away.</p></div></div>
-          <div class="help-step"><span class="help-num">3</span><div><strong>Every 5 levels unlocks a new tier</strong><p>Level 1 starts with Iron. At levels 5, 10, 15, 20 and 25 a rarer ore — Silver, Gold, Mithril, Adamantite, then Runite — is revealed and your active idle task switches to it automatically.</p></div></div>
+          <div class="help-step"><span class="help-num">3</span><div><strong>Every 5 levels unlocks a new tier</strong><p>Level 1 starts with Iron. Every five levels a rarer ore is revealed — Silver, Gold, Mithril, Adamantite, Cobalt, Limonite, Siderite, Stibnite, Obsidian and, at level 50, the dark-red Crystalum — and your active idle task switches to it automatically. Leveling goes all the way to 100.</p></div></div>
           <div class="help-step"><span class="help-num">4</span><div><strong>Break nodes, sell goods, temper tools</strong><p>Emptying a node's integrity bar breaks it and grants bonus goods plus a burst of XP. Sell goods in your satchel for gold, then buy tool tempers in the Guild Smithy for more XP and bigger break bonuses.</p></div></div>
           <div class="help-step"><span class="help-num">5</span><div><strong>Fight, loot and gear up</strong><p>Combat trains Swords, Daggers and Staves as separate skills. Pick a quarry and fight automatically; wins award gold, combat XP, gear and potions. Equip gear in your Pack across every slot, brew herbs into potions, and assign two potion slots to your belt — they are drunk automatically below 50% health.</p></div></div>
           <div class="help-step"><span class="help-num">6</span><div><strong>Climb the global leaderboard</strong><p>The trophy in the top bar opens the worldwide board, ranked by total gathering level. Sign in with Google and your progress uploads by itself as you play — your row is locked to your account, so only you can update it. Pick a guild name so friends can find you, or pause syncing to stay off the board entirely.</p></div></div>

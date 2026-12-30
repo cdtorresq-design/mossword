@@ -57,12 +57,51 @@
           `<path d="M8.6 13.5 10.2 8l1.6 5.5z" fill="${P.gem}"/>` +
           `<path d="M12.8 13.5 14 9.4l1.6 4.1z" fill="${P.gemLight}"/>` +
           `<path d="M6.4 13.5l.9-2.9.9 2.9z" fill="${P.light}"/>`;
-      default: // Runite — violet crystal cluster
+      case 5: // Cobalt — angular deep-blue chunks
+        return rock('M5 10.4 7.6 5.2l5 2 1 4.8-4.2 3.2-4.4-2z', P.base) +
+          rock('M9 19.4 11 12.2l6.2-2 4 5-2 5-6.2 2z', P.base2) +
+          rock('M11 12.2l6.2-2 1 3.8-6.2 1z', P.light) +
+          `<path d="M7.6 5.2l4 1.2-1.8 4.2z" fill="${P.gem}"/>` +
+          `<circle cx="15.2" cy="16.4" r="1.1" fill="${P.gem}"/>` +
+          `<circle cx="6.6" cy="9.4" r=".8" fill="${P.gemLight}"/>`;
+      case 6: // Limonite — round bog nodules
+        return `<circle cx="8.4" cy="9.8" r="4.1" fill="${P.base2}"/>` +
+          `<circle cx="15.6" cy="8.8" r="3.4" fill="${P.base}"/>` +
+          `<circle cx="11.9" cy="15.4" r="4.8" fill="${P.gem}"/>` +
+          `<circle cx="10.4" cy="13.8" r="1.3" fill="${P.gemLight}"/>` +
+          `<circle cx="6.9" cy="8.9" r=".9" fill="${P.shade}"/>` +
+          `<circle cx="16.7" cy="8" r=".7" fill="${P.shade}"/>` +
+          `<circle cx="13.6" cy="16.6" r=".8" fill="${P.shade}"/>`;
+      case 7: // Siderite — bell-shaped sage crystals on rock
+        return rock('M5 20.4h14l-1.7-2.6H6.7z', P.base) +
+          `<path d="M12 3.4 15 8l-3 5.2L9 8z" fill="${P.gem}"/>` +
+          `<path d="M12 3.4 15 8l-1.4.8-1.6-4.2z" fill="${P.gemLight}"/>` +
+          `<path d="M6.2 12.4 8.4 16l-2.4 4-2.4-3.8z" fill="${P.gem}" opacity=".85"/>` +
+          `<path d="M17.8 12.2 20 15.8l-2.4 4-2.2-3.6z" fill="${P.light}"/>` +
+          `<path d="M9 8.2l.8 2.4-1.4 1z" fill="${P.gemLight}" opacity=".8"/>`;
+      case 8: // Stibnite — mirror-bright silver spears
+        return rock('M4.6 20c1-4 3.4-6.2 7.4-6.2s6.4 2.2 7.4 6.2z', P.base2) +
+          `<path d="M9 14.2 10.6 3.6l1.8 10.8z" fill="${P.gem}"/>` +
+          `<path d="M10.6 3.6l1.8 10.8-.9.5z" fill="${P.gemLight}"/>` +
+          `<path d="M13.4 15 15.2 6.2l1.5 9.2z" fill="${P.light}"/>` +
+          `<path d="M15.2 6.2l1.5 9.2-.8.2z" fill="${P.gemLight}" opacity=".8"/>` +
+          `<path d="M6.4 15.4 7.6 9.2l1.3 6.4z" fill="${P.gem}" opacity=".85"/>`;
+      case 9: // Obsidian — black volcanic glass, violet sheen
+        return `<path d="M12 2.6 15.4 9l-3.4 6.6L8.6 9z" fill="${P.base}"/>` +
+          `<path d="M12 2.6 15.4 9l-1.7 1-1.7-6.2z" fill="${P.gem}"/>` +
+          `<path d="M6.2 12.6 9 14.2l-1.2 6.2-2.6-4.8z" fill="${P.base2}"/>` +
+          `<path d="M17.8 12.2 19.8 16l-2.6 4.6-1.9-4.2z" fill="${P.base2}"/>` +
+          `<path d="M9 20.4h6.2l-3.1-2.6z" fill="${P.shade}"/>` +
+          `<path d="M8.6 9 12 15.6 10.3 16.6 7.2 10z" fill="${P.gem}" opacity=".5"/>` +
+          `<circle cx="18.6" cy="9.4" r=".9" fill="${P.glow}"/>` +
+          `<circle cx="5.4" cy="9" r=".8" fill="${P.glow}"/>`;
+      default: // Crystalum — dark crimson crystal cluster (also fallback)
         return rock('M4 20.5 5.4 14l6.6-1.4 6.6 1.4 1.8 6.5z', P.base) +
           `<path d="M10.4 18.6 12 3.6l2.2 5.8-1 10z" fill="${P.gem}"/>` +
           `<path d="M12 3.6l2.2 5.8-1.2 1z" fill="${P.gemLight}"/>` +
           `<path d="M5.8 19.4 7.4 13l2 4.6z" fill="${P.gem}"/>` +
-          `<path d="M17 19.6l-1-4.8 2.8 3.4z" fill="${P.light}"/>`;
+          `<path d="M17 19.6l-1-4.8 2.8 3.4z" fill="${P.light}"/>` +
+          `<circle cx="12" cy="11" r="1" fill="${P.glow}"/>`;
     }
   }
 
@@ -289,7 +328,8 @@
   M.lootIcon = function (skillId, tierIndex, cls) {
     const draw = DRAWERS[skillId] || mining;
     const P = M.tierPalette(skillId, tierIndex) || {};
-    const i = Math.max(0, Math.min(5, Math.floor(Number(tierIndex) || 0)));
+    const maxIdx = M.SKILLS[skillId] && M.SKILLS[skillId].tiers ? M.SKILLS[skillId].tiers.length - 1 : 5;
+    const i = Math.max(0, Math.min(maxIdx, Math.floor(Number(tierIndex) || 0)));
     return `<svg viewBox="0 0 24 24" ${cls ? `class="${cls}" ` : ''}aria-hidden="true">${draw(i, P)}</svg>`;
   };
 })();

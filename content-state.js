@@ -11,7 +11,7 @@
   const IDLE = { minMs: 3000, maxMs: 10000, offlineCapMs: 8 * 60 * 60 * 1000, combatHealThreshold: 0.5 };
   function rollInterval(kind, tierIndex) {
     // Deterministic per tier: 3 seconds at tier 1, +0.5s for every tier after.
-    const idx = Math.max(0, Math.min(9, Math.floor(Number(tierIndex) || 0)));
+    const idx = Math.max(0, Math.min(19, Math.floor(Number(tierIndex) || 0)));
     return IDLE.minMs + idx * 500;
   }
 

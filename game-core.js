@@ -26,13 +26,13 @@
     hunting: 'hunting', butcher: 'butchering', cooking: 'cooking', smithing: 'forging'
   };
   const ALL_FOUND = {
-    mining: ['Every seam uncovered', 'You have unlocked all six ores. Keep leveling to grow your guild mastery.'],
-    woodcutting: ['Every grove discovered', 'You have unlocked all six timbers. Keep leveling to grow your guild mastery.'],
-    foraging: ['Every bloom gathered', 'You have unlocked all six herbs. Keep leveling to grow your guild mastery.'],
-    butcher: ['Every cut mastered', 'You have unlocked all six cuts. Keep leveling to grow your guild mastery.'],
-    cooking: ['Every recipe mastered', 'You have unlocked all six meals. Keep leveling to grow your guild mastery.'],
-    hunting: ['Every quarry tracked', 'You have unlocked all six trophies. Keep leveling to grow your guild mastery.'],
-    smithing: ['Every metal tamed', 'You have unlocked all six bars. Keep leveling to grow your guild mastery.']
+    mining: ['Every seam uncovered', 'You have unlocked every ore. Keep leveling to grow your guild mastery.'],
+    woodcutting: ['Every grove discovered', 'You have unlocked every timber. Keep leveling to grow your guild mastery.'],
+    foraging: ['Every bloom gathered', 'You have unlocked every herb. Keep leveling to grow your guild mastery.'],
+    butcher: ['Every cut mastered', 'You have unlocked every cut. Keep leveling to grow your guild mastery.'],
+    cooking: ['Every recipe mastered', 'You have unlocked every meal. Keep leveling to grow your guild mastery.'],
+    hunting: ['Every quarry tracked', 'You have unlocked every trophy. Keep leveling to grow your guild mastery.'],
+    smithing: ['Every metal tamed', 'You have unlocked every bar. Keep leveling to grow your guild mastery.']
   };
 
   /* ------------------------------------------------------------

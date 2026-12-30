@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const MAX_LEVEL = 30;
+  const MAX_LEVEL = 100;
   const SAVE_KEY = 'mossword-save-v1';
   const TOOL_MAX = 5;
   const TOOL_COSTS = [40, 120, 240, 400, 600];
@@ -12,7 +12,8 @@
   const HOLD_MS = 430;
   const CRIT_CHANCE = 0.1;
 
-  const xpToNext = (level) => (level >= MAX_LEVEL ? 0 : 60 + (level - 1) * 35);
+  // Five times the original curve: 300 XP at level 1, +175 per level after.
+  const xpToNext = (level) => (level >= MAX_LEVEL ? 0 : 300 + (level - 1) * 175);
   const toolCost = (toolLevel) => (toolLevel >= TOOL_MAX ? null : TOOL_COSTS[toolLevel]);
   const strikeXp = (tier, tool) => Math.round(tier.xp * (1 + TOOL_XP_BONUS * tool));
   const breakXp = (tier) => Math.round(tier.xp * 2.5);
@@ -36,21 +37,26 @@
       toolIcon: 'pickaxe',
       icon: 'pickaxe',
       accent: '#b7e386',
-      tagline: 'Break rich seams in the Gloamroot Cavern and unearth finer ores every five levels.',
+      tagline: 'Break rich seams in the Gloamroot Cavern and unearth finer ores every five levels — eleven ores, from honest iron to the dark-red Crystalum.',
       description: 'Every fifth level reveals a richer ore. Iron is only the beginning.',
       sceneLabel: 'Gloamroot Cavern',
       sceneId: 'mining',
       collection: 'Ores',
       collectionOne: 'ore',
       unlockAt: 5,
-      tierBlurbs: ['Sturdy, dependable, and the first ore every delver learns to love.', 'Cool silver veins that catch even the faintest lantern light.', 'A warm gleam in the dark. Prized by smiths across the valley.', 'Light as a whisper, strong as a rooted oak. Listen for its hum.', 'Deep emerald metal that grows stronger under pressure.', 'Legendary violet crystal. Few seams remain in the deepwood.'],
+      tierBlurbs: ['Sturdy, dependable, and the first ore every delver learns to love.', 'Cool silver veins that catch even the faintest lantern light.', 'A warm gleam in the dark. Prized by smiths across the valley.', 'Light as a whisper, strong as a rooted oak. Listen for its hum.', 'Deep emerald metal that grows stronger under pressure.', 'Deep blue seams that hum with a quiet electric light.', 'Earthy ochre nodules, brewed in ancient bogs and heavy with iron.', 'Pale sage crystals that ring like a small bell when struck.', 'Mirror-bright silver spears grown in perfect natural clusters.', 'Volcanic glass harder than any steel, edged in a violet sheen.', 'A dark crimson crystal that burns with its own inner light. The deepwood’s greatest treasure.'],
       tiers: [
         { id: 'iron', name: 'Iron', req: 1, symbol: 'Fe', xp: 4, hp: 8, bonus: 2, value: 2 },
         { id: 'silver', name: 'Silver', req: 5, symbol: 'Ag', xp: 8, hp: 10, bonus: 2, value: 5 },
         { id: 'gold', name: 'Gold', req: 10, symbol: 'Au', xp: 15, hp: 13, bonus: 2, value: 10 },
         { id: 'mithril', name: 'Mithril', req: 15, symbol: 'Mi', xp: 25, hp: 16, bonus: 2, value: 20 },
         { id: 'adamantite', name: 'Adamantite', req: 20, symbol: 'Ad', xp: 38, hp: 20, bonus: 2, value: 40 },
-        { id: 'runite', name: 'Runite', req: 25, symbol: 'Ru', xp: 55, hp: 24, bonus: 2, value: 80 }
+        { id: 'cobalt', name: 'Cobalt', req: 25, symbol: 'Co', xp: 55, hp: 24, bonus: 2, value: 80 },
+        { id: 'limonite', name: 'Limonite', req: 30, symbol: 'Li', xp: 80, hp: 28, bonus: 2, value: 160 },
+        { id: 'siderite', name: 'Siderite', req: 35, symbol: 'Si', xp: 115, hp: 32, bonus: 2, value: 320 },
+        { id: 'stibnite', name: 'Stibnite', req: 40, symbol: 'St', xp: 165, hp: 36, bonus: 2, value: 640 },
+        { id: 'obsidian', name: 'Obsidian', req: 45, symbol: 'Ob', xp: 235, hp: 40, bonus: 2, value: 1280 },
+        { id: 'crystalum', name: 'Crystalum', req: 50, symbol: 'Cy', xp: 340, hp: 44, bonus: 2, value: 2560 }
       ],
       palette: [
         { base: '#52655c', base2: '#3d4f47', shade: '#2c3c35', light: '#8fa398', gem: '#c8d5ce', gemLight: '#f3f8f5', glow: '#b9f1cf' },
@@ -58,7 +64,12 @@
         { base: '#62553b', base2: '#4b402b', shade: '#352d1e', light: '#a08d62', gem: '#f2c14e', gemLight: '#fff1b8', glow: '#ffd76e' },
         { base: '#376267', base2: '#294e53', shade: '#1c393e', light: '#77a9ab', gem: '#69e0d2', gemLight: '#d5fff9', glow: '#69e0d2' },
         { base: '#3b6047', base2: '#2b4b36', shade: '#1c3526', light: '#7fa888', gem: '#7fe06b', gemLight: '#e0ffd1', glow: '#8ef07a' },
-        { base: '#4e4669', base2: '#3b3552', shade: '#2a2540', light: '#8a7fae', gem: '#b28dff', gemLight: '#efe3ff', glow: '#c4a4ff' }
+        { base: '#2e4a72', base2: '#203757', shade: '#12233c', light: '#6c8fc4', gem: '#4d7fd6', gemLight: '#c4dcff', glow: '#5f9dff' },
+        { base: '#6b4f2a', base2: '#52391e', shade: '#332310', light: '#a8854d', gem: '#e8b64d', gemLight: '#ffe9b0', glow: '#f2c96e' },
+        { base: '#4f5c4a', base2: '#3a4538', shade: '#242d23', light: '#8b9c86', gem: '#a8bd8a', gemLight: '#e4f2cc', glow: '#bcd28a' },
+        { base: '#3d444e', base2: '#2b3138', shade: '#191d22', light: '#7d8794', gem: '#b9c6d4', gemLight: '#eef4fb', glow: '#cdd9e6' },
+        { base: '#23222b', base2: '#161519', shade: '#0b0b0e', light: '#4e4d59', gem: '#8a6cc8', gemLight: '#d9ccf2', glow: '#a887d9' },
+        { base: '#4a1418', base2: '#330d10', shade: '#1c060a', light: '#93353d', gem: '#d42a3f', gemLight: '#ff9aa4', glow: '#ff3d55' }
       ]
     },
     woodcutting: {

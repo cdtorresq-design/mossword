@@ -10,6 +10,7 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 
 - **Sign in first.** The camp gate asks for a Google login before the game starts. Local progress still lives in your browser; signing in additionally keeps the cloud copy and your leaderboard row.
 - **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a fixed timer that scales with the tier — **3 seconds at the first tier, plus half a second for every tier after** (the interval is shown on the tier list and in the worksite header; the progress bar runs without a seconds readout). A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
+- **Progression is steep.** Every level needs **five times the original XP** (300 XP at level 1, +175 more per level) and the level cap is **100** for all gathering and combat skills.
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
@@ -33,7 +34,12 @@ The trades feed each other. Processing skills consume their source's goods — *
 | 10 | Gold | Willow | Glowcap | Fox | Fox Ribs | Ember Roast | Gold Bar |
 | 15 | Mithril | Maple | Sagefern | Boar | Boar Shoulder | Warden’s Pie | Mithril Bar |
 | 20 | Adamantite | Yew | Moonpetal | Stag | Stag Haunch | Moonfeast | Adamantite Bar |
-| 25 | Runite | Elderwood | Starbloom | Owlbear | Owlbear Flank | Wyrm Banquet | Runite Bar |
+| 25 | Cobalt | Elderwood | Starbloom | Owlbear | Owlbear Flank | Wyrm Banquet | Runite Bar |
+| 30 | Limonite | — | — | — | — | — | — |
+| 35 | Siderite | — | — | — | — | — | — |
+| 40 | Stibnite | — | — | — | — | — | — |
+| 45 | Obsidian | — | — | — | — | — | — |
+| 50 | Crystalum | — | — | — | — | — | — |
 
 ## Combat
 
@@ -169,5 +175,5 @@ https://cdtorresq-design.github.io/mossword/
 - Leaderboard timing lives in `game-net.js`: `SUBMIT_MIN_MS` (throttle between uploads), `HEARTBEAT_MS` (idle re-upload), `BOARD_TTL` (board cache) and `BOARD_MAX` (rows shown). Identity binding and the login gate (`REQUIRE_LOGIN`) live there too — uploads only ever use the signed-in Google account.
 - The conversion chain lives in `content-skills.js`: each processing skill's `inputs` array sets `{ skillId, ratio }` (currently 3 → 1 everywhere); source tiers pair by tier slot.
 - Gathering tiers, XP, node HP and values live in `content-skills.js`; gear stats, potions, combat styles and quarry live in `content-items.js`.
-- Shared numbers live at the top of `data.js`: `xpToNext(level)`, `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
+- Shared numbers live at the top of `data.js`: `xpToNext(level)` (5×-steepened curve: `300 + (level - 1) * 175`), `MAX_LEVEL` (100), `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
 - Every unlock level is the `req` value on its tier entry.
