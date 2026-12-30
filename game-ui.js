@@ -142,13 +142,11 @@
   function updateNodeHpUi(tier, shownHp) {
     const pct = clamp((shownHp / tier.hp) * 100, 0, 100);
     const fill = $('#node-hp-fill');
-    const text = $('#node-hp-text');
     const bar = $('#node-hp-bar');
     if (fill) {
       fill.style.width = `${pct}%`;
       fill.classList.toggle('is-low', shownHp > 0 && pct <= 35);
     }
-    if (text) text.textContent = `${Math.max(0, shownHp)} / ${tier.hp}`;
     if (bar) bar.setAttribute('aria-valuenow', String(Math.max(0, shownHp)));
   }
 

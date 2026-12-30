@@ -449,7 +449,6 @@
               <div class="node-hp-wrap">
                 <div class="node-name-row">
                   <strong><i></i>${tier.name} <span class="node-symbol">${tier.symbol}</span></strong>
-                  <span id="node-hp-text">${hp} / ${tier.hp}</span>
                 </div>
                 <div class="node-hp-track" id="node-hp-bar" role="progressbar" aria-label="${tier.name} integrity" aria-valuemin="0" aria-valuemax="${tier.hp}" aria-valuenow="${hp}">
                   <div class="node-hp-fill ${hp / tier.hp <= 0.35 ? 'is-low' : ''}" id="node-hp-fill" style="width:${hpPct}%"></div>
