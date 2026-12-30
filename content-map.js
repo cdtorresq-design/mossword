@@ -45,8 +45,18 @@
   const swampTiles = [
     { x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 },
     { x: -1, y: 4 }, { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 },
-    { x: 0, y: 5 }, { x: 1, y: 5 }, { x: 2, y: 5 }
+    { x: 0, y: 5 }, { x: 1, y: 5 }, { x: 2, y: 5 },
+    { x: 2, y: 2 }, { x: 3, y: 2 }
   ];
+  // Dense forest — only the heavily wooded west of the island counts
+  // for timber and herbs. The rest of the green is open meadow.
+  const forestTiles = [];
+  for (let y = -5; y <= 5; y++) {
+    for (let x = -6; x <= -3; x++) {
+      if (x * x + y * y <= 48) forestTiles.push({ x, y });
+    }
+  }
+  [[-2, 3], [-2, 4], [-2, 5], [-1, 5]].forEach(([x, y]) => forestTiles.push({ x, y }));
 
   const keyOf = (x, y) => `${x},${y}`;
   const campSet = {};
@@ -55,6 +65,20 @@
   quarryTiles.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
   const swampSet = {};
   swampTiles.forEach((t) => { swampSet[keyOf(t.x, t.y)] = 1; });
+  const forestSet = {};
+  forestTiles.forEach((t) => { forestSet[keyOf(t.x, t.y)] = 1; });
+
+  /* Keeper tile overrides — painted with the in-map editor (keeper
+     account only) and exported into this constant for all players. */
+  const TILE_OVERRIDES = {};
+  const OVERRIDE_KEY = 'mossword-tile-overrides';
+  const TERRAIN_TYPES = ['town', 'camp', 'swamp', 'quarry', 'forest', 'meadow', 'coast', 'sea', 'huntcamp'];
+  try {
+    const saved = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}');
+    Object.keys(saved).forEach((k) => {
+      if (TERRAIN_TYPES.includes(saved[k]) && /^(-?\d+),(-?\d+)$/.test(k)) TILE_OVERRIDES[k] = saved[k];
+    });
+  } catch (err) { /* storage blocked */ }
 
   const dist2 = (x, y) => x * x + y * y;
   // The island is big and round (matching the artwork): land reaches
@@ -67,13 +91,16 @@
     y = Math.round(Number(y) || 0);
     const R = NAV.radius;
     if (Math.abs(x) > R || Math.abs(y) > R) return 'sea';
+    const ov = TILE_OVERRIDES[keyOf(x, y)];
+    if (ov) return ov;
     if (isSeaTile(x, y)) return 'sea';
     if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return 'town';
     if (campSet[keyOf(x, y)]) return 'camp';
     if (quarrySet[keyOf(x, y)]) return 'quarry';
     if (swampSet[keyOf(x, y)]) return 'swamp';
     if (isCoastTile(x, y)) return 'coast';
-    return 'forest';
+    if (forestSet[keyOf(x, y)]) return 'forest';
+    return 'meadow';
   }
 
   /* A coast tile is land that touches the sea — the sandy in-between. */
@@ -88,6 +115,8 @@
     swamp: 'Slime Swamp',
     quarry: 'Old Quarry',
     forest: 'Deepwood Forest',
+    meadow: 'Deepwood Meadow',
+    huntcamp: 'Hunting Camp',
     coast: 'Sandy Shore',
     sea: 'Open Sea'
   };
@@ -97,7 +126,9 @@
     camp: 'Withered ground under the Demonic Tree. Something stirs beneath it — a dungeon will open here later.',
     swamp: 'A soggy maze of ponds and reeds south of town. The slimes oozing here love visitors — bring a weapon.',
     quarry: 'Iron, silver and every ore in the Deepwood sleeps under this rubble.',
-    forest: 'Old oaks, willows and mossy glades. Chop timber and pick herbs anywhere here.',
+    forest: 'Dense old woods. The best timber and herbs grow here.',
+    meadow: 'Open grass and wildflowers. Game passes through, but the real woods are elsewhere.',
+    huntcamp: "A hunter's camp. Game passes close by — hunt here.",
     coast: 'Warm sand and drifting foam. Nothing to gather here yet.',
     sea: 'Open water. You can see it, but you need a boat to stand on it.'
   };
@@ -108,10 +139,10 @@
     mining: ['quarry'],
     woodcutting: ['forest'],
     foraging: ['forest'],
-    hunting: ['forest', 'coast', 'quarry'],
-    butcher: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast'],
-    cooking: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast'],
-    smithing: ['town', 'camp', 'swamp', 'quarry', 'forest', 'coast']
+    hunting: ['forest', 'meadow', 'coast', 'quarry', 'huntcamp'],
+    butcher: ['town', 'camp', 'swamp', 'quarry', 'forest', 'meadow', 'huntcamp', 'coast'],
+    cooking: ['town', 'camp', 'swamp', 'quarry', 'forest', 'meadow', 'huntcamp', 'coast'],
+    smithing: ['town', 'camp', 'swamp', 'quarry', 'forest', 'meadow', 'huntcamp', 'coast']
   };
 
   function gatherAllowed(skillId, terrain) {
@@ -160,8 +191,28 @@
     return ((x * 7 + y * 13) % 3 + 3) % 3 === 0;
   }
 
+  /* Keeper tile editor: paint a tile override (persisted locally, then
+     export the JSON into TILE_OVERRIDES for all players). */
+  function setTileOverride(x, y, type) {
+    const k = keyOf(Math.round(Number(x)), Math.round(Number(y)));
+    if (!/^(-?\d+),(-?\d+)$/.test(k)) return false;
+    if (type && TERRAIN_TYPES.includes(type)) {
+      TILE_OVERRIDES[k] = type;
+    } else {
+      delete TILE_OVERRIDES[k]; // 'default' → back to the built-in terrain
+    }
+    try { localStorage.setItem(OVERRIDE_KEY, JSON.stringify(TILE_OVERRIDES)); } catch (err) { /* storage blocked */ }
+    return true;
+  }
+  function getTileOverrides() {
+    return Object.assign({}, TILE_OVERRIDES);
+  }
+
   M.NAV = NAV;
   M.terrainAt = terrainAt;
+  M.setTileOverride = setTileOverride;
+  M.getTileOverrides = getTileOverrides;
+  M.TERRAIN_TYPES = TERRAIN_TYPES;
   M.TERRAIN_LABEL = TERRAIN_LABEL;
   M.TERRAIN_BLURB = TERRAIN_BLURB;
   M.GATHER_TERRAIN = GATHER_TERRAIN;

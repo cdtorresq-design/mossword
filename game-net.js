@@ -113,6 +113,12 @@
     return !!(AUTH.sub && clientId());
   }
 
+  /* Keeper (debug) account — fast actions, maxed skills, tile editor. */
+  const DEBUG_EMAIL = 'cdtorresq@gmail.com';
+  function isDebug() {
+    return signedIn() && AUTH.mode === 'email' && String(AUTH.email).toLowerCase() === DEBUG_EMAIL;
+  }
+
   // Login-gate helpers (game-ui builds the gate screen from these).
   function gateReason() {
     if (!REQUIRE_LOGIN) return null;
@@ -737,6 +743,7 @@
   NET.loginAccount = loginAccount;
   NET.pendingCloud = null;
   NET.signedIn = signedIn;
+  NET.isDebug = isDebug;
   NET.gateActive = gateActive;
   NET.gateReason = gateReason;
   NET.hasGoogle = () => !!clientId();

@@ -218,6 +218,9 @@
   }
   /* One step of the Sailing walk. Walking costs nothing but time —
      the XP comes from exploring the tile you stop on. */
+  function enableDebug() {
+    state.debug = true;
+  }
   function navStepTo(x, y) {
     const nav = state.navigation;
     if (!nav) return { moved: false };
@@ -614,9 +617,15 @@
      Actions
      ------------------------------------------------------------ */
 
+  function minIntervalMs() { return state.debug ? 50 : 1000; }
+  // Keeper debug: every action resolves in ~50ms regardless of tier.
+  function actionIntervalMs(type, tierIdx) {
+    return state.debug ? 50 : M.rollInterval(type, tierIdx);
+  }
   function beginAction(payload) {
     const now = Date.now();
-    const intervalMs = clamp(Math.round(M.rollInterval(payload.type, actionTierIndex(payload))), 1000, M.IDLE.maxMs);
+    // Keeper debug account: near-instant actions for testing.
+    const intervalMs = clamp(Math.round(actionIntervalMs(payload.type, actionTierIndex(payload))), minIntervalMs(), M.IDLE.maxMs);
     state.action = Object.assign({}, payload, {
       startedAt: now, intervalMs, nextAt: now + intervalMs, paused: false, remainingMs: 0
     });
@@ -654,7 +663,7 @@
       guard += 1;
       const act = state.action;
       const result = act.type === 'combat' ? performCombatTick(act) : performGatherTick(act, { offline: false });
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(actionIntervalMs(act.type, actionTierIndex(act))), minIntervalMs(), M.IDLE.maxMs);
       act.nextAt = now + act.intervalMs;
       results.push(result);
     }
@@ -733,11 +742,11 @@
       const res = act.type === 'combat' ? performCombatTick(act) : performGatherTick(act, { offline: true });
       res.offline = true;
       accumulateOffline(summary, res, act);
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(actionIntervalMs(act.type, actionTierIndex(act))), minIntervalMs(), M.IDLE.maxMs);
       act.nextAt += act.intervalMs;
     }
     if (state.action === act && (cappedTicks || act.nextAt <= now)) {
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(actionIntervalMs(act.type, actionTierIndex(act))), minIntervalMs(), M.IDLE.maxMs);
       act.nextAt = now + act.intervalMs;
     }
     if (summary.ticks === 0) { state.lastSeen = now; return null; }
@@ -760,7 +769,7 @@
     saveNow, saveSoon, sfx, showToast,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
-    equippedTool, equippedCombatStyle, navStepTo, exploreCurrentTile, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
+    equippedTool, equippedCombatStyle, navStepTo, exploreCurrentTile, enableDebug, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
     addXp, addCombatXp, performGatherTick, performCombatTick,
     beginAction, stopAction, processDue, applyOffline,
     ACTION_GERUND, ALL_FOUND, MAX_OFFLINE_TICKS

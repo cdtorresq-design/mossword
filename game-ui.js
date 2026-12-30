@@ -1008,6 +1008,62 @@
     stepOnce();
   }
 
+  /* ------------------------------------------------------------
+     Keeper tile editor helpers
+     ------------------------------------------------------------ */
+
+  function exportTileOverrides() {
+    const data = M.getTileOverrides();
+    const json = JSON.stringify(data);
+    const lines = Object.keys(data).sort().map((k) => `    '${k}': '${data[k]}'`).join(',\n');
+    const snippet = Object.keys(data).length
+      ? `  const TILE_OVERRIDES = {\n${lines}\n  };`
+      : '  const TILE_OVERRIDES = {};';
+    const full = `Paste this into content-map.js (replacing the TILE_OVERRIDES constant), then push:\n\n${snippet}`;
+    showModal(modalShell(`<div class="modal-head">
+        <div><span class="eyebrow"><span class="dot"></span>Keeper tools</span><h2 id="modal-title">Tile overrides</h2></div>
+        <button class="modal-close" type="button" data-modal-close aria-label="Close">${icon('close')}</button>
+      </div>
+      <div class="modal-body">
+        <p class="info-desc">${Object.keys(data).length} painted tiles. Copy the block below into <strong>content-map.js</strong> and push so every player gets this map.</p>
+        <textarea class="tile-export-box" readonly onclick="this.select()">${json}</textarea>
+        <p class="info-desc" style="margin-top:10px">Or the formatted constant:</p>
+        <textarea class="tile-export-box" readonly style="height:180px" onclick="this.select()">${snippet.replace(/</g, '&lt;')}</textarea>
+      </div>`), { kind: 'tiles', labelledBy: 'modal-title' });
+    try { if (navigator.clipboard) navigator.clipboard.writeText(full).catch(() => {}); } catch (err) { /* clipboard optional */ }
+  }
+
+  function clearTileOverrides() {
+    Object.keys(M.getTileOverrides()).forEach((k) => {
+      const [x, y] = k.split(',');
+      M.setTileOverride(x, y, null);
+    });
+    renderPreservingScroll();
+    showToast('hammer', 'Tiles cleared', 'All painted overrides removed — back to the built-in map.');
+  }
+
+  /* ------------------------------------------------------------
+     Keeper debug account — instant actions, maxed skills
+     ------------------------------------------------------------ */
+
+  function maybeApplyDebugPowers() {
+    if (!App.net || typeof App.net.isDebug !== 'function' || !App.net.isDebug()) return;
+    const st = C.state;
+    st.debug = true;
+    if (st.debugApplied) return;
+    st.debugApplied = true;
+    C.enableDebug();
+    SKILL_ORDER.forEach((id) => { st.skills[id].level = M.MAX_LEVEL; st.skills[id].xp = 0; });
+    STYLE_ORDER.forEach((id) => { st.combat.skills[id].level = M.MAX_LEVEL; st.combat.skills[id].xp = 0; });
+    st.navigation.level = M.MAX_LEVEL;
+    st.navigation.xp = 0;
+    st.combat.rank = M.MAX_LEVEL;
+    Object.keys(st.skills).forEach((id) => { st.skills[id].tool = M.TOOL_MAX; });
+    C.saveNow();
+    showToast('sparkle', 'Keeper mode on', 'Interval ×fast, every skill maxed, tile editor unlocked.');
+    renderRoute();
+  }
+
   function upgradeTool() {
     const state = C.state;
     const def = SKILLS[C.route];
@@ -1422,7 +1478,19 @@
     switch (action) {
       case 'toggle-gather': toggleGather(actionBtn.dataset.skill || C.route, actionBtn.dataset.tier); break;
       case 'toggle-combat': toggleCombat(); break;
-      case 'nav-goto': stopNavExplore(); navWalkTo(actionBtn.dataset.x, actionBtn.dataset.y); break;
+      case 'nav-goto':
+        if (App.views.navEditorTool && App.net.isDebug()) {
+          const tool = App.views.navEditorTool;
+          M.setTileOverride(actionBtn.dataset.x, actionBtn.dataset.y, tool === 'default' ? null : tool);
+          sfx('select');
+          updateNavHud();
+          renderPreservingScroll();
+          break;
+        }
+        stopNavExplore(); navWalkTo(actionBtn.dataset.x, actionBtn.dataset.y); break;
+      case 'nav-editor-tool': App.views.navEditorTool = actionBtn.dataset.tool; hideTip(); renderPreservingScroll(); break;
+      case 'nav-editor-export': exportTileOverrides(); break;
+      case 'nav-editor-clear': clearTileOverrides(); break;
       case 'stop-task': stopTask(); break;
       case 'select-tier': selectTier(actionBtn.dataset.tier); break;
       case 'upgrade-tool': upgradeTool(); break;
@@ -1535,6 +1603,7 @@
       showGate();
       return;
     }
+    maybeApplyDebugPowers();
     startEngine(googleReturn);
   }
 
@@ -1640,6 +1709,7 @@
   }
 
   function onAuthChange() {
+    maybeApplyDebugPowers();
     if (App.net && App.net.gateActive()) { showGate(); return; }
     if (!engineOn) startEngine();
     else { renderRoute(); syncChrome(); }

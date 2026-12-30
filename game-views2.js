@@ -443,6 +443,8 @@
     const nav = state.navigation;
     const R = M.NAV.radius;
     const terrain = M.terrainAt(nav.x, nav.y);
+    const debug = App.net && typeof App.net.isDebug === 'function' && App.net.isDebug();
+    const editor = { tool: (debug && App.views.navEditorTool) || null, debug };
     const pct = C.xpPct(nav);
     const need = M.xpToNext(nav.level);
     const xpText = nav.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(nav.xp)} / ${fmt(need)} XP`;
@@ -453,6 +455,7 @@
       if (t === 'camp') return '<span class="tile-mark" aria-hidden="true">' + icon('flame') + '</span>';
       if (t === 'swamp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
       if (t === 'quarry') return '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>';
+      if (t === 'huntcamp') return '<span class="tile-mark" aria-hidden="true">' + icon('tent') + '</span>';
       return '';
     };
 
@@ -460,12 +463,13 @@
     for (let y = -R; y <= R; y++) {
       for (let x = -R; x <= R; x++) {
         const t = M.terrainAt(x, y);
+        const painting = editor.tool && editor.tool !== 'default';
         const adj = Math.abs(x - nav.x) + Math.abs(y - nav.y) === 1;
         const here = x === nav.x && y === nav.y;
         const visited = !!nav.visited[`${x},${y}`];
         const isSea = t === 'sea';
         const label = `${M.TERRAIN_LABEL[t]} (${x}, ${y})${here ? ' — you are here' : adj ? ' — one step away' : visited ? ' — charted' : isSea ? ' — open sea' : ' — uncharted'}`;
-        tiles.push(`<button class="nav-tile t-${t} ${adj ? 'is-step' : ''} ${visited || isSea ? 'is-seen' : 'is-fog'}" type="button" data-action="nav-goto" data-x="${x}" data-y="${y}" aria-label="${label}${here ? '' : isSea ? '. A boat will be needed to sail there.' : '. Press to walk there.'}" ${here ? 'aria-current="location"' : ''}>
+        tiles.push(`<button class="nav-tile t-${t} ${adj ? 'is-step' : ''} ${visited || isSea ? 'is-seen' : 'is-fog'} ${painting ? 'is-paintable' : ''}" type="button" data-action="nav-goto" data-x="${x}" data-y="${y}" aria-label="${label}${here ? '' : isSea ? '. A boat will be needed to sail there.' : '. Press to walk there.'}" ${here ? 'aria-current="location"' : ''}>
           ${visited || isSea ? tileMark(t, x, y) : '<span class="tile-q" aria-hidden="true">?</span>'}
         </button>`);
       }
@@ -477,7 +481,7 @@
 
     // The island artwork sits behind the tiles (painted to match:
     // Demonic Tree north-east, town centre, quarry on the eastern hill).
-    const island = `<img class="nav-island" src="img/island-map.webp?v=20261230f" alt="" draggable="false">`;
+    const island = `<img class="nav-island" src="img/island-map.webp?v=20261230h" alt="" draggable="false">`;
 
     const areas = [
       { name: 'Deepwood Town', at: '0, 0', icon: 'pack', what: 'Timber and herbs in the yards; rest and trade.' },
@@ -513,6 +517,16 @@
             <h3 id="map-title">The Deepwood</h3>
             <span class="nav-loc-chip">${icon('pin')}<strong id="nav-loc">${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong></span>
           </div>
+          ${editor.debug ? `<div class="nav-editor">
+            <div class="nav-editor-head">${icon('hammer')}Keeper tools<small>paint tiles — changes save locally, export for all players</small></div>
+            <div class="nav-editor-tools">
+              ${[['default', 'Eraser'], ['sea', 'Sea'], ['coast', 'Shore'], ['forest', 'Forest'], ['meadow', 'Meadow'], ['huntcamp', 'Hunting Camp'], ['town', 'Town'], ['quarry', 'Quarry'], ['swamp', 'Slime Swamp'], ['camp', 'Demonic Tree']].map(([id, lbl]) => `<button class="btn btn-ghost btn-sm ${editor.tool === id ? 'is-on' : ''}" type="button" data-action="nav-editor-tool" data-tool="${id}">${lbl}</button>`).join('')}
+            </div>
+            <div class="nav-editor-actions">
+              <button class="btn btn-gold btn-sm" type="button" data-action="nav-editor-export">${icon('coin')} Export tile JSON</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="nav-editor-clear">${icon('close')} Clear all paint</button>
+            </div>
+          </div>` : ''}
           <div class="nav-map-wrap">
             ${island}
             <div class="nav-map" id="nav-map" role="grid" aria-label="Deepwood island map, ${2 * R + 1} by ${2 * R + 1} tiles">
@@ -535,7 +549,9 @@
             <span class="legend-chip t-camp">${icon('flame')} Demonic Tree · dungeon soon</span>
             <span class="legend-chip t-quarry">${icon('pickaxe')} Old Quarry</span>
             <span class="legend-chip t-swamp">${icon('skull')} Slime Swamp — fight here</span>
-            <span class="legend-chip t-forest">${icon('leaf')} Forest</span>
+            <span class="legend-chip t-forest">${icon('leaf')} Forest — timber &amp; herbs</span>
+            <span class="legend-chip t-meadow">${icon('leaf')} Meadow</span>
+            <span class="legend-chip t-huntcamp">${icon('tent')} Hunting Camp — hunt here</span>
             <span class="legend-chip t-sea">≈ Sea — needs a boat</span>
           </div>
         </section>
