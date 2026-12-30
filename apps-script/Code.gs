@@ -40,8 +40,10 @@ var MIN_PASSWORD = 6;
 /* OAuth client ID for the Google sign-in option (Mossword Web client). */
 var OAUTH_CLIENT_ID = '820113261656-uqu6bqo5qb5dvk2sqnukl0ikj0da14ld.apps.googleusercontent.com';
 
+var SPREADSHEET_ID = '1TlrgA9YFHwiwpGEjHVW6QzNmerlEFcs81tloET6obW4';
+
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
