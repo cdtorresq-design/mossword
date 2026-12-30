@@ -70,7 +70,19 @@
 
   /* Keeper tile overrides — painted with the in-map editor (keeper
      account only) and exported into this constant for all players. */
-  const TILE_OVERRIDES = {};
+  const TILE_OVERRIDES = {
+    '-3,-4': 'huntcamp', '-2,-4': 'huntcamp', '-1,-4': 'huntcamp', '0,-4': 'huntcamp',
+    '-5,-3': 'forest', '-4,-3': 'forest', '-3,-3': 'forest', '-2,-3': 'swamp', '-1,-3': 'swamp', '0,-3': 'swamp',
+    '-5,-2': 'forest', '-4,-2': 'forest', '-3,-2': 'swamp', '-2,-2': 'swamp', '-1,-2': 'swamp', '0,-2': 'huntcamp', '1,-2': 'huntcamp',
+    '3,-2': 'quarry', '4,-2': 'quarry', '5,-2': 'quarry', '6,-2': 'quarry',
+    '-5,-1': 'huntcamp', '-4,-1': 'forest', '-3,-1': 'swamp', '-2,-1': 'swamp', '2,-1': 'huntcamp', '5,-1': 'quarry', '6,-1': 'quarry',
+    '-6,0': 'forest', '-5,0': 'forest', '-4,0': 'forest', '-3,0': 'forest', '2,0': 'huntcamp', '5,0': 'quarry', '6,0': 'quarry',
+    '-6,1': 'forest', '-5,1': 'forest', '-4,1': 'forest', '-3,1': 'forest', '-2,1': 'huntcamp', '2,1': 'huntcamp', '3,1': 'huntcamp', '4,1': 'huntcamp', '5,1': 'quarry',
+    '-6,2': 'forest', '-3,2': 'forest', '-2,2': 'forest', '-1,2': 'huntcamp', '0,2': 'huntcamp', '1,2': 'huntcamp', '4,2': 'huntcamp', '5,2': 'huntcamp',
+    '-5,3': 'forest', '-4,3': 'forest', '-3,3': 'forest', '-2,3': 'huntcamp', '-1,3': 'huntcamp', '3,3': 'huntcamp', '4,3': 'huntcamp', '5,3': 'huntcamp',
+    '-3,4': 'huntcamp', '-2,4': 'huntcamp', '4,4': 'huntcamp',
+    '3,5': 'huntcamp', '4,5': 'huntcamp', '5,4': 'huntcamp'
+  };
   const OVERRIDE_KEY = 'mossword-tile-overrides';
   const TERRAIN_TYPES = ['town', 'camp', 'swamp', 'quarry', 'forest', 'meadow', 'coast', 'sea', 'huntcamp'];
   try {

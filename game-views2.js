@@ -456,6 +456,7 @@
       if (t === 'swamp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
       if (t === 'quarry') return '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>';
       if (t === 'huntcamp') return '<span class="tile-mark" aria-hidden="true">' + icon('tent') + '</span>';
+      if (t === 'forest') return '<span class="tile-mark" aria-hidden="true">' + icon('leaf') + '</span>';
       return '';
     };
 
