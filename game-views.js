@@ -404,6 +404,9 @@
     const verbLower = def.verb.toLowerCase();
     const btnLabel = active ? `Stop ${gerund}` : `${def.verb} ${tier.name}`;
     const hintSwitch = otherActive ? ' Starting this trade will switch your current idle task.' : '';
+    const tool = C.equippedTool(skillId);
+    const reqLabel = M.TOOL_REQ_LABEL[skillId] || 'tool';
+    const blocked = !active && !tool;
 
     return `<div class="view-skill">
       ${taskBannerHtml({ hideGatherSkill: skillId })}
@@ -455,7 +458,7 @@
                 </div>
               </div>
               <div class="idle-orb-wrap">
-                <button class="node-btn ${active ? 'is-working' : ''}" id="node-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" style="--node-glow:${palette.glow}" aria-label="${active ? `Stop ${gerund} ${tier.name}` : `Start ${gerund} ${tier.name}. One action every ${M.intervalLabel(index)} at this tier.`}" aria-pressed="${!!active}">
+                <button class="node-btn ${active ? 'is-working' : ''}" id="node-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" style="--node-glow:${palette.glow}" ${blocked ? 'disabled' : ''} aria-label="${active ? `Stop ${gerund} ${tier.name}` : blocked ? `Equip a ${reqLabel} to ${gerund.toLowerCase()} ${tier.name}` : `Start ${gerund} ${tier.name}. One action every ${M.intervalLabel(index)} at this tier.`}" aria-pressed="${!!active}">
                   <span class="node-shadow" aria-hidden="true"></span>
                   ${M.nodeArt(skillId, tier, index)}
                 </button>
@@ -469,10 +472,19 @@
             ${active ? `<div class="tick-panel is-live" role="progressbar" aria-label="Next ${gerund} action">
               <div class="progress is-thin"><span data-clock="bar" style="width:0%"></span></div>
             </div>` : ''}
-            <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" aria-pressed="${!!active}">
-              ${active ? icon('stop') : icon(def.icon)} <span>${btnLabel}</span>
+            <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" ${blocked ? 'disabled aria-disabled="true"' : ''} aria-pressed="${!!active}" ${blocked ? `title="Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in your Inventory first"` : ''}>
+              ${active ? icon('stop') : icon(blocked ? 'hand' : def.icon)} <span>${blocked ? `Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} first` : btnLabel}</span>
             </button>
-            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${M.intervalLabel(index)} at this tier.` : `Press start and the ${verbLower} runs by itself — one action every ${M.intervalLabel(0)} at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${M.intervalLabel(index)} at this tier.` : blocked ? `${def.name} needs ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in a hand slot. Open your Inventory, then press start.` : `Press start and the ${verbLower} runs by itself — one action every ${M.intervalLabel(0)} at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <div class="hand-cell ${tool ? 'is-armed' : 'is-empty'}" data-tip-hand="1">
+              <span class="hand-cell-icon" aria-hidden="true">${icon(tool ? tool.item.icon : 'hand')}</span>
+              <div class="hand-cell-info">
+                <small>In your hand</small>
+                <strong>${tool ? tool.item.name : `No ${reqLabel} equipped`}</strong>
+                <span>${tool ? `Ready for ${def.name.toLowerCase()} — swap tools any time in your Inventory.` : `You need ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} equipped to ${verbLower}. Open your Inventory and equip one into a hand slot.`}</span>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" data-view="inventory" aria-label="Open Inventory to equip a tool">Inventory ${icon('arrowRight')}</button>
+            </div>
           </div>
         </section>
 

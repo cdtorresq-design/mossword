@@ -28,6 +28,7 @@
   }
 
   function gearIcon(type) {
+    if (type === 'handR' || type === 'handL') return 'hand';
     return ['helmet', 'shoulder', 'chest', 'hands', 'belt', 'boots', 'ring', 'trinket'].includes(type) ? type : 'pack';
   }
 
@@ -250,7 +251,7 @@
   }
 
   /* ------------------------------------------------------------
-     Inventory view
+     Inventory view — Equipment on top, storage grid below
      ------------------------------------------------------------ */
 
   function gearSlotHtml(slotId) {
@@ -260,33 +261,47 @@
     const owned = uid ? inv.gear.find((g) => g.uid === uid) : null;
     const item = owned ? ITEMS[owned.baseId] : null;
     if (!item) {
+      const isHand = slotId === 'handR' || slotId === 'handL';
       return `<div class="equip-slot is-empty" data-slot="${slotId}">
-        <span class="equip-slot-icon" aria-hidden="true">${icon(gearIcon(SLOT_TYPE[slotId]))}</span>
-        <span class="equip-slot-info"><small>${slotLabel(slotId)}</small><strong>Empty</strong><span>Equip from your pack</span></span>
+        <span class="equip-slot-icon" aria-hidden="true">${icon(gearIcon(M.SLOT_TYPE[slotId]))}</span>
+        <span class="equip-slot-info"><small>${slotLabel(slotId)}</small><strong>Empty</strong><span>${isHand ? 'Equip a tool from storage' : 'Equip from storage'}</span></span>
       </div>`;
     }
     const rarity = RARITY[item.tier] || RARITY[1];
-    return `<button class="equip-slot is-filled" type="button" data-action="unequip-gear" data-slot="${slotId}" style="--rarity:${rarity.color}" title="Unequip ${item.name}" aria-label="${slotLabel(slotId)}: ${item.name}, tier ${item.tier}. Click to unequip.">
-      <span class="equip-slot-icon" aria-hidden="true">${icon(gearIcon(item.slot))}</span>
+    return `<button class="equip-slot is-filled" type="button" data-action="unequip-gear" data-slot="${slotId}" style="--rarity:${rarity.color}" data-tip-uid="${owned.uid}" aria-label="${slotLabel(slotId)}: ${item.name}, tier ${item.tier}. Click to unequip.">
+      <span class="equip-slot-icon" aria-hidden="true">${icon(item.icon || gearIcon(item.slot))}</span>
       <span class="equip-slot-info"><small>${slotLabel(slotId)} ${icon('close')}</small><strong>${item.name}</strong><span>${statParts(item.stats).join(' · ')}</span></span>
       <span class="equip-tier">T${item.tier}</span>
     </button>`;
   }
 
-  function potionSlotHtml(slotId) {
-    const belt = potionSlot(slotId);
-    if (!belt.potion) {
-      return `<div class="equip-slot equip-slot-potion is-empty" data-slot="${slotId}">
-        <span class="equip-slot-icon" aria-hidden="true">${icon('potion')}</span>
-        <span class="equip-slot-info"><small>${slotLabel(slotId)}</small><strong>Empty</strong><span>Assign a brewed potion</span></span>
-      </div>`;
-    }
-    const p = belt.potion;
-    return `<button class="equip-slot equip-slot-potion is-filled" type="button" data-action="clear-potion" data-slot="${slotId}" style="--rarity:${p.color}" title="Remove ${p.name} from ${slotLabel(slotId)}" aria-label="${slotLabel(slotId)}: ${p.name}, ${belt.qty} left. Click to remove from belt.">
-      <span class="equip-slot-icon" aria-hidden="true">${icon('potion')}</span>
-      <span class="equip-slot-info"><small>${slotLabel(slotId)} ${icon('close')}</small><strong>${p.name} ×${belt.qty}</strong><span>Heals ${fmt(p.heal)} HP · auto below 50%</span></span>
-      <span class="equip-tier">T${p.tier}</span>
+  function storageGearCell(g) {
+    const item = ITEMS[g.baseId];
+    if (!item) return '';
+    const rarity = RARITY[item.tier] || RARITY[1];
+    const isTool = item.slot === 'tool';
+    return `<button class="inv-cell" type="button" style="--rarity:${rarity.color}" data-tip-uid="${g.uid}" data-action="equip-gear" data-uid="${g.uid}" aria-label="Equip ${item.name} from storage">
+      <span class="inv-cell-icon" aria-hidden="true">${icon(item.icon || gearIcon(item.slot))}</span>
+      ${isTool ? '' : `<span class="inv-cell-tag">T${item.tier}</span>`}
     </button>`;
+  }
+
+  function storagePotionCell(id) {
+    const p = POTIONS[id];
+    const qty = C.state.inventory.potions[id] || 0;
+    const beltSlot = C.state.inventory.equipped.potion1 ? 'potion2' : 'potion1';
+    return `<button class="inv-cell inv-cell-potion" type="button" style="--rarity:${p.color}" data-tip-potion="${id}" data-action="equip-potion" data-potion="${id}" data-slot="${beltSlot}" aria-label="Assign ${p.name} to your belt">
+      <span class="inv-cell-icon" aria-hidden="true">${icon('potion')}</span>
+      <span class="inv-cell-qty">×${fmt(qty)}</span>
+    </button>`;
+  }
+
+  function storageGoodCell(skillId, tier, index) {
+    const qty = C.state.skills[skillId].resources[tier.id] || 0;
+    return `<span class="inv-cell inv-cell-good" data-tip-good="${skillId}:${tier.id}" tabindex="0" aria-label="${M.lootName(skillId, index)}: ${fmt(qty)} in satchel">
+      <span class="inv-cell-icon" aria-hidden="true">${M.lootIcon(skillId, index)}</span>
+      <span class="inv-cell-qty">×${fmt(qty)}</span>
+    </span>`;
   }
 
   function inventoryView() {
@@ -295,61 +310,41 @@
     const totals = M.gearTotals(state);
     const equippedCount = GEAR_SLOTS.filter((slotId) => !!inv.equipped[slotId]).length;
     const totalPotions = POTION_ORDER.reduce((sum, id) => sum + (inv.potions[id] || 0), 0);
+    const storageOpen = App.views.storageOpen !== false;
 
-    const sortedGear = inv.gear.slice().sort((a, b) => {
-      const ea = slotOfUid(a.uid) ? 1 : 0;
-      const eb = slotOfUid(b.uid) ? 1 : 0;
-      if (ea !== eb) return eb - ea;
-      const ia = ITEMS[a.baseId];
-      const ib = ITEMS[b.baseId];
-      if (ia.tier !== ib.tier) return ib.tier - ia.tier;
-      return ia.name.localeCompare(ib.name);
+    // Storage squares: spare tools first, then gear, then potions, then gathered goods.
+    const toolCells = inv.gear
+      .filter((g) => { const it = ITEMS[g.baseId]; return it && it.slot === 'tool' && !slotOfUid(g.uid); })
+      .sort((a, b) => a.baseId.localeCompare(b.baseId))
+      .map(storageGearCell);
+    const gearCells = inv.gear
+      .filter((g) => { const it = ITEMS[g.baseId]; return it && it.slot !== 'tool' && !slotOfUid(g.uid); })
+      .sort((a, b) => (ITEMS[b.baseId].tier - ITEMS[a.baseId].tier) || ITEMS[a.baseId].name.localeCompare(ITEMS[b.baseId].name))
+      .map(storageGearCell);
+    const potionCells = POTION_ORDER.filter((id) => (inv.potions[id] || 0) > 0).map(storagePotionCell);
+    const goodCells = [];
+    M.SKILL_ORDER.forEach((skillId) => {
+      const def = SKILLS[skillId];
+      def.tiers.forEach((t, i) => {
+        if ((state.skills[skillId].resources[t.id] || 0) > 0) goodCells.push(storageGoodCell(skillId, t, i));
+      });
     });
+    const storageCells = [...toolCells, ...gearCells, ...potionCells, ...goodCells];
+    const storageCount = storageCells.length;
+    const storageEmpty = `<p class="inv-empty">${icon('pack')}Storage is empty — loot from the arena, brews and gathered goods pile up here.</p>`;
 
-    const gearRows = sortedGear.map((g) => {
-      const item = ITEMS[g.baseId];
-      if (!item) return '';
-      const slotId = slotOfUid(g.uid);
-      const rarity = RARITY[item.tier] || RARITY[1];
-      return `<div class="pack-row gear-row ${slotId ? 'is-equipped' : ''}" style="--rarity:${rarity.color}">
-        <span class="pack-icon" aria-hidden="true">${icon(gearIcon(item.slot))}</span>
-        <div class="pack-info">
-          <strong>${item.name} ${slotId ? '<em class="worn-tag">Worn</em>' : ''}</strong>
-          <span>${SLOT_LABEL[item.slot]} · Tier ${item.tier} · <b>${rarity.name}</b></span>
-          <small>${statParts(item.stats).join(' · ')}</small>
-        </div>
-        <div class="pack-actions">
-          ${slotId
-            ? `<button class="btn btn-ghost btn-sm" type="button" data-action="unequip-gear" data-slot="${slotId}">Unequip</button>`
-            : `<button class="btn btn-primary btn-sm" type="button" data-action="equip-gear" data-uid="${g.uid}" aria-label="Equip ${item.name}">Equip</button>`}
-          <button class="btn btn-ghost btn-sm" type="button" data-action="sell-gear" data-uid="${g.uid}" aria-label="Sell ${item.name} for ${item.value} gold">Sell +${item.value}g</button>
-        </div>
-      </div>`;
-    }).join('');
-
-    const potionRows = POTION_ORDER.map((id) => {
+    const brewBar = `<div class="brew-bar"><span class="brew-bar-label">${icon('sprout')} Brewing · 2 herbs each</span>${POTION_ORDER.map((id) => {
       const p = POTIONS[id];
-      const qty = inv.potions[id] || 0;
-      const hq = herbQty(p.herb);
-      const canBrew = hq >= p.herbCost;
-      const e1 = inv.equipped.potion1 === id;
-      const e2 = inv.equipped.potion2 === id;
-      return `<div class="pack-row potion-row ${qty > 0 ? '' : 'is-empty-stock'}" style="--potion:${p.color}">
-        <span class="pack-icon potion-icon" aria-hidden="true">${icon('potion')}</span>
-        <div class="pack-info">
-          <strong>${p.name} <em class="potion-count">×${qty}</em></strong>
-          <span>Heals ${fmt(p.heal)} HP · Tier ${p.tier}</span>
-          <small>Brew: ${p.herbCost} × ${herbName(p.herb)} (you have ${fmt(hq)})</small>
-        </div>
-        <div class="pack-actions">
-          <button class="btn btn-gold btn-sm" type="button" data-action="brew-potion" data-potion="${id}" ${canBrew ? '' : 'disabled'} aria-label="Brew ${p.name} with ${p.herbCost} ${herbName(p.herb)}">${icon('sprout')} Brew</button>
-          <button class="btn btn-ghost btn-sm ${e1 ? 'is-on' : ''}" type="button" data-action="equip-potion" data-potion="${id}" data-slot="potion1" ${qty > 0 ? '' : 'disabled'} aria-pressed="${e1}" aria-label="Assign ${p.name} to potion slot 1">Belt I${e1 ? ' ✓' : ''}</button>
-          <button class="btn btn-ghost btn-sm ${e2 ? 'is-on' : ''}" type="button" data-action="equip-potion" data-potion="${id}" data-slot="potion2" ${qty > 0 ? '' : 'disabled'} aria-pressed="${e2}" aria-label="Assign ${p.name} to potion slot 2">Belt II${e2 ? ' ✓' : ''}</button>
-        </div>
-      </div>`;
-    }).join('');
+      const canBrew = herbQty(p.herb) >= p.herbCost;
+      return `<button class="btn btn-ghost btn-sm" type="button" data-action="brew-potion" data-potion="${id}" ${canBrew ? '' : 'disabled'} aria-label="Brew ${p.name} with ${p.herbCost} ${herbName(p.herb)}">${p.name.split(' ')[0]}</button>`;
+    }).join('')}</div>`;
 
-    const emptyGear = `<div class="pack-empty">${icon('pack')}<span>No gear in your pack. Defeat quarry in the arena to find more.</span></div>`;
+    const storagePanel = storageOpen ? `<section class="panel storage-panel" aria-labelledby="storage-title">
+      <div class="panel-heading"><h3 id="storage-title">Storage &amp; Inventory</h3><span class="equip-count">${storageCount} squares · ${fmt(totalPotions)} potions brewed</span></div>
+      ${brewBar}
+      <div class="inv-grid">${storageCells.length ? storageCells.join('') : storageEmpty}</div>
+      <p class="equip-tip">${icon('info')} Hover a square to see what it is and sell it. Click gear or a tool to equip it — tools fit either hand. Belt potions are drunk automatically below 50% health in combat.</p>
+    </section>` : '';
 
     return `<div class="view-inventory">
       ${App.views.taskBannerHtml()}
@@ -357,7 +352,7 @@
         <button class="crumb" type="button" data-view="camp">${icon('arrowLeft')} Camp</button>
         <div class="skill-title">
           <span class="skill-title-icon inv-title-icon" aria-hidden="true">${icon('pack')}</span>
-          <div><h1>Pack &amp; Equipment</h1><p>Equip gear, fill your belt potions, brew from herbs, and sell spare finds.</p></div>
+          <div><h1>Inventory</h1><p>Equip your tools and gear by hand, brew potions, and see everything you carry — hover any square for details.</p></div>
         </div>
         <div class="skill-level-card inv-summary-card">
           <div class="inv-totals" aria-label="Equipment totals">
@@ -370,35 +365,34 @@
         </div>
       </div>
 
-      <div class="inventory-layout">
-        <section class="panel equipment-panel" aria-labelledby="equip-title">
-          <div class="panel-heading"><h3 id="equip-title">Equipment</h3><span class="equip-count">${equippedCount} / ${GEAR_SLOTS.length} gear slots worn</span></div>
-          <div class="equip-group">
-            <h4>Armour</h4>
-            <div class="equip-grid equip-grid-armour">${['helmet', 'shoulder', 'chest', 'hands', 'belt', 'boots'].map(gearSlotHtml).join('')}</div>
+      <div class="inventory-layout ${storageOpen ? 'is-storage-open' : ''}">
+        <section class="panel inventory-panel" aria-labelledby="inv-title">
+          <div class="panel-heading"><h3 id="inv-title">Inventory</h3><span class="equip-count">${equippedCount} / ${GEAR_SLOTS.length} slots worn</span></div>
+          <div class="inv-equip-box">
+            <div class="inv-box-head">${icon('swords')}<strong>Equipment</strong><span>everything you have in hand and on your back</span></div>
+            <div class="equip-group">
+              <h4>Hands</h4>
+              <div class="equip-grid equip-grid-hands">${['handR', 'handL'].map(gearSlotHtml).join('')}</div>
+            </div>
+            <div class="equip-group">
+              <h4>Armour</h4>
+              <div class="equip-grid equip-grid-armour">${['helmet', 'shoulder', 'chest', 'hands', 'belt', 'boots'].map(gearSlotHtml).join('')}</div>
+            </div>
+            <div class="equip-group">
+              <h4>Rings &amp; trinkets</h4>
+              <div class="equip-grid equip-grid-jewellery">${['ring1', 'ring2', 'ring3', 'ring4', 'trinket1', 'trinket2'].map(gearSlotHtml).join('')}</div>
+            </div>
+            <div class="equip-group">
+              <h4>Potion belt</h4>
+              <div class="equip-grid equip-grid-potions">${['potion1', 'potion2'].map(potionSlotHtml).join('')}</div>
+            </div>
+            <p class="equip-tip">${icon('info')} Click anything worn to take it off — nothing is ever equipped for you. Potions on the belt auto-sip below half health.</p>
           </div>
-          <div class="equip-group">
-            <h4>Rings &amp; trinkets</h4>
-            <div class="equip-grid equip-grid-jewellery">${['ring1', 'ring2', 'ring3', 'ring4', 'trinket1', 'trinket2'].map(gearSlotHtml).join('')}</div>
-          </div>
-          <div class="equip-group">
-            <h4>Potion belt</h4>
-            <div class="equip-grid equip-grid-potions">${['potion1', 'potion2'].map(potionSlotHtml).join('')}</div>
-          </div>
-          <p class="equip-tip">${icon('info')} Four ring slots, two trinket slots and two potion slots. Click any worn gear or potion to take it off; potions are drunk automatically below 50% health in combat.</p>
+          <button class="btn btn-gold btn-block" type="button" data-action="toggle-storage" aria-expanded="${storageOpen}">
+            ${icon('pack')} ${storageOpen ? 'Hide' : 'Show'} Storage &amp; Inventory · ${storageCount} items
+          </button>
         </section>
-
-        <section class="panel pack-panel" aria-labelledby="pack-title">
-          <div class="panel-heading"><h3 id="pack-title">Pack</h3><span class="equip-count">${inv.gear.length} / 120 gear · ${fmt(totalPotions)} potions</span></div>
-          <div class="pack-section">
-            <div class="pack-section-head"><h4>Potions &amp; brews</h4><span>2 herbs per brew · forage to restock</span></div>
-            <div class="pack-list potion-list">${potionRows}</div>
-          </div>
-          <div class="pack-section">
-            <div class="pack-section-head"><h4>Gear</h4><span>Equipping swaps into a matching slot</span></div>
-            <div class="pack-list gear-list">${gearRows || emptyGear}</div>
-          </div>
-        </section>
+        ${storagePanel}
       </div>
     </div>`;
   }

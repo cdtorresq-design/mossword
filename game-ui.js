@@ -34,7 +34,7 @@
   function viewTitle(route) {
     if (route === 'camp') return 'Mossword — Deepwood Guild';
     if (route === 'combat') return 'Combat — Mossword';
-    if (route === 'inventory') return 'Pack & Equipment — Mossword';
+    if (route === 'inventory') return 'Inventory — Mossword';
     if (route === 'leaderboard') return 'Leaderboard — Mossword';
     return `${SKILLS[route].name} — Mossword`;
   }
@@ -55,6 +55,7 @@
       C.els.view.classList.add('view-enter');
     }
     document.title = viewTitle(route);
+    hideTip();
     syncChrome();
     updateClocks();
   }
@@ -556,6 +557,142 @@
     if (App.net) App.net.tick();
   }
 
+  function toggleStorage() {
+    App.views.storageOpen = App.views.storageOpen === false;
+    sfx('select');
+    hideTip();
+    renderPreservingScroll();
+  }
+
+  /* ------------------------------------------------------------
+     Hover tooltips — inventory squares tell you what they are
+     ------------------------------------------------------------ */
+
+  const GEAR_SLOT_BLURB = {
+    handR: 'Your main hand. Holds the tool your trade needs — mining asks for a pickaxe, timber an axe, and so on.',
+    handL: 'Your off hand. Holds a second tool — handy for carrying the spear along with your hunting bow.',
+    helmet: 'Head armour that soaks heavy blows to the skull.',
+    shoulder: 'Padded shoulders that spread the impact of a hit.',
+    chest: 'Body armour — your main layer of protection.',
+    hands: 'Gloves that steady your grip and add a little attack.',
+    belt: 'A sturdy belt with room for pouches and vials.',
+    boots: 'Deepwood boots for long, muddy treks.',
+    ring: 'A ring with a faint enchantment woven into the band.',
+    trinket: 'A lucky charm. Luck raises the chance of rare finds.'
+  };
+
+  let tipEl = null;
+  let tipCell = null;
+
+  function ensureTip() {
+    if (tipEl) return tipEl;
+    tipEl = document.createElement('div');
+    tipEl.className = 'inv-tip';
+    tipEl.hidden = true;
+    tipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tipEl);
+    tipEl.addEventListener('click', (e) => {
+      const btn = e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      if (btn.dataset.action === 'sell-gear') sellGear(btn.dataset.uid);
+      else if (btn.dataset.action === 'sell-item') sellItem(btn.dataset.sellItem);
+      hideTip();
+    });
+    return tipEl;
+  }
+
+  function hideTip() {
+    if (tipEl) tipEl.hidden = true;
+    tipCell = null;
+  }
+
+  function tipContent(el) {
+    const inv = C.state.inventory;
+    if (el.dataset.tipUid) {
+      const owned = inv.gear.find((g) => g.uid === el.dataset.tipUid);
+      const item = owned && ITEMS[owned.baseId];
+      if (!item) return null;
+      const rarity = M.RARITY[item.tier] || M.RARITY[1];
+      const equippedSlot = GEAR_SLOTS.find((s) => inv.equipped[s] === owned.uid);
+      const isTool = item.slot === 'tool';
+      const rows = [`<strong style="color:${rarity.color}">${item.name}</strong>`];
+      rows.push(`<span class="tip-sub">${isTool ? 'Tool' : `${SLOT_LABEL[item.slot] || item.slot}`} · Tier ${item.tier} · ${rarity.name}</span>`);
+      rows.push(`<span class="tip-desc">${item.desc || GEAR_SLOT_BLURB[item.slot] || ''}</span>`);
+      if (!isTool) rows.push(`<span class="tip-stats">${V.statParts(item.stats).join(' · ')}</span>`);
+      rows.push(`<span class="tip-hint">${equippedSlot ? 'Click the slot to unequip' : `Click to equip${isTool ? ' into a hand slot' : ''}`}</span>`);
+      if (!isTool && !equippedSlot) rows.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="sell-gear" data-uid="${owned.uid}" aria-label="Sell ${item.name}">Sell · +${fmt(item.value)}g</button>`);
+      return rows.join('');
+    }
+    if (el.dataset.tipPotion) {
+      const p = POTIONS[el.dataset.tipPotion];
+      if (!p) return null;
+      const qty = inv.potions[p.id] || 0;
+      const herbTier = SKILLS.foraging.tiers.find((t) => t.id === p.herb);
+      return `<strong style="color:${p.color}">${p.name}</strong>
+        <span class="tip-sub">Potion · Tier ${p.tier} · ×${fmt(qty)} brewed</span>
+        <span class="tip-desc">Heals ${fmt(p.heal)} HP from the belt — sipped automatically below 50% health in combat.</span>
+        <span class="tip-desc">Brewed from ${p.herbCost} × ${herbTier ? herbTier.name : p.herb}.</span>
+        <span class="tip-hint">Click to assign it to your potion belt</span>`;
+    }
+    if (el.dataset.tipGood) {
+      const parts = el.dataset.tipGood.split(':');
+      const def = SKILLS[parts[0]];
+      const tier = def && M.tierById(parts[0], parts[1]);
+      if (!def || !tier) return null;
+      const idx = def.tiers.indexOf(tier);
+      const qty = C.state.skills[parts[0]].resources[tier.id] || 0;
+      return `<strong>${M.lootName(parts[0], idx)}</strong>
+        <span class="tip-sub">Gathered good · ×${fmt(qty)} in satchel</span>
+        <span class="tip-desc">${def.tierBlurbs[idx] || ''} Worth ${tier.value} gold each.</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="sell-item" data-sell-item="${parts[0]}:${tier.id}" aria-label="Sell all ${M.lootName(parts[0], idx)}">Sell all · +${fmt(qty * tier.value)}g</button>`;
+    }
+    return null;
+  }
+
+  function positionTip(cell) {
+    const tip = ensureTip();
+    const r = cell.getBoundingClientRect();
+    tip.style.visibility = 'hidden';
+    tip.hidden = false;
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = clamp(r.left, 8, window.innerWidth - tw - 8);
+    let top = r.bottom + 8;
+    if (top + th > window.innerHeight - 8) top = Math.max(8, r.top - th - 8);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+    tip.style.visibility = '';
+  }
+
+  function showTip(cell) {
+    const html = tipContent(cell);
+    if (!html) { hideTip(); return; }
+    tipCell = cell;
+    ensureTip().innerHTML = html;
+    positionTip(cell);
+  }
+
+  function bindTips() {
+    const view = C.els.view;
+    const selector = '[data-tip-uid],[data-tip-potion],[data-tip-good]';
+    view.addEventListener('mouseover', (e) => {
+      const cell = e.target.closest ? e.target.closest(selector) : null;
+      if (cell) {
+        if (cell !== tipCell) showTip(cell);
+        return;
+      }
+      if (tipCell && !(tipEl && tipEl.contains(e.target))) hideTip();
+    });
+    view.addEventListener('focusin', (e) => {
+      const cell = e.target.closest ? e.target.closest(selector) : null;
+      if (cell && cell !== tipCell) showTip(cell);
+    });
+    view.addEventListener('focusout', () => { hideTip(); });
+    window.addEventListener('scroll', hideTip, { passive: true });
+    window.addEventListener('resize', hideTip, { passive: true });
+  }
+
   /* ------------------------------------------------------------
      Modal framework
      ------------------------------------------------------------ */
@@ -673,6 +810,14 @@
       C.stopAction();
       sfx('select');
       renderPreservingScroll();
+      return;
+    }
+    // Starting a trade requires the right tool equipped in a hand slot.
+    const tool = C.equippedTool(skillId);
+    if (!tool) {
+      const req = M.TOOL_REQ_LABEL[skillId] || 'tool';
+      sfx('error');
+      showToast('hand', `No ${req} equipped`, `${def.name} needs ${req.startsWith('a') ? 'an' : 'a'} ${req} in a hand slot. Open your Inventory and equip one from storage.`);
       return;
     }
     s.selected = tier.id;
@@ -818,7 +963,10 @@
     if (!owned) return;
     const item = ITEMS[owned.baseId];
     if (!item) return;
-    const slots = GEAR_SLOTS.filter((id) => SLOT_TYPE[id] === item.slot);
+    // Tools fit either hand slot; gear swaps into its matching slot.
+    const slots = item.slot === 'tool'
+      ? ['handR', 'handL']
+      : GEAR_SLOTS.filter((id) => SLOT_TYPE[id] === item.slot);
     if (!slots.length) return;
     const already = slots.find((id) => inv.equipped[id] === uid);
     if (already) { unequipGear(already); return; }
@@ -851,6 +999,11 @@
     const owned = inv.gear[idx];
     const item = ITEMS[owned.baseId];
     if (!item) return;
+    if (item.unsellable || item.slot === 'tool') {
+      sfx('error');
+      showToast('hand', 'Guild-issue tool', `${item.name} is yours for keeps — guild tools can't be sold.`);
+      return;
+    }
     const oldMax = M.combatStats(state).maxHp;
     GEAR_SLOTS.forEach((slotId) => { if (inv.equipped[slotId] === uid) inv.equipped[slotId] = null; });
     inv.gear.splice(idx, 1);
@@ -1072,6 +1225,7 @@
       case 'equip-potion': equipPotion(actionBtn.dataset.potion, actionBtn.dataset.slot); break;
       case 'clear-potion': clearPotion(actionBtn.dataset.slot); break;
       case 'brew-potion': brewPotion(actionBtn.dataset.potion); break;
+      case 'toggle-storage': toggleStorage(); break;
       case 'net-refresh': if (App.net) App.net.refresh(true); break;
       case 'net-save-name': if (App.net) App.net.saveName(); break;
       case 'net-toggle-sync': if (App.net) App.net.toggleSync(); break;
@@ -1128,6 +1282,7 @@
 
     els.view.addEventListener('click', onViewClick);
     els.modalRoot.addEventListener('click', onModalClick);
+    bindTips();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('pagehide', () => { saveNow(); if (App.net) App.net.submit(true, 'unload'); });
     window.addEventListener('beforeunload', () => { saveNow(); if (App.net) App.net.submit(true, 'unload'); });

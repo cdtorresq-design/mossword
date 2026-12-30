@@ -32,7 +32,11 @@
     skull: `<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.2V20h9v-2.8C18.5 16 20 14 20 11a8 8 0 0 0-8-8Z" ${S}/><circle cx="9" cy="11.5" r="1.6" ${F}/><circle cx="15" cy="11.5" r="1.6" ${F}/><path d="M10 20v-2.5m4 2.5v-2.5" ${S}/>`,
     pack: `<path d="M7 8V6a5 5 0 0 1 10 0v2" ${S}/><rect x="4" y="8" width="16" height="13" rx="3" ${S}/><path d="M8 13h8v4H8z" ${S}/>`,
     anvil: `<path d="M3 7h15l2 3h1c0 3-2.5 5-6 5h-3l1 4H8l1-4H7c-2 0-4-1-4-4V7Zm4 12h10" ${S}/>`,
-    flame: `<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2.5-5.5C10 10 10.5 12 12 13c0-4-.5-7 0-10Z" ${S}/>`
+    flame: `<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2.5-5.5C10 10 10.5 12 12 13c0-4-.5-7 0-10Z" ${S}/>`,
+    spear: `<path d="M4 20 13.5 10.5M11 12.5l2.5 2.5" ${S}/><path d="M12.5 11 19 4.5l-1 6.5-3.5 1.5z" ${S}/><path d="M17.5 6.5l.01.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+    sack: `<path d="M9.5 7h5l2.6 7.4A6.6 6.6 0 0 1 12 21a6.6 6.6 0 0 1-5.1-6.6z" ${S}/><path d="M9.5 7 11 4h2l1.5 3" ${S}/><path d="M12 12.5c1.6.4 2.6 1.4 3 3" ${S}/>`,
+    knife: `<path d="M4 20 11 13" ${S}/><path d="M11 13 18.5 5.5c1 2.8.3 5.6-2 7.9L13.5 16z" ${S}/><path d="M4.5 19.5 6 21l2-2-1.5-1.5z" ${S}/>`,
+    hand: `<path d="M8.5 13V6.8a1.5 1.5 0 0 1 3 0V11m0-4.6V4.8a1.5 1.5 0 0 1 3 0V11m0-3.2a1.5 1.5 0 0 1 3 0V14c0 3.5-2.2 6-5.6 6-2.6 0-4.2-.9-5.4-3.1L5 13.6a1.6 1.6 0 0 1 2.6-1.8l.9 1.2" ${S}/>`
   };
   M.icon = function (name, cls) {
     if (!EXTRA[name]) return baseIcon(name, cls);

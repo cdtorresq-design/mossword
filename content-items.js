@@ -6,7 +6,7 @@
 
   const M = window.Mossword;
 
-  const SLOT_LABEL = { helmet: 'Helmet', shoulder: 'Shoulder', chest: 'Chest', hands: 'Hands', belt: 'Belt', boots: 'Boots', ring: 'Ring', trinket: 'Trinket' };
+  const SLOT_LABEL = { helmet: 'Helmet', shoulder: 'Shoulder', chest: 'Chest', hands: 'Gloves', belt: 'Belt', boots: 'Boots', ring: 'Ring', trinket: 'Trinket', handR: 'Right hand', handL: 'Left hand' };
   const RARITY = [null,
     { name: 'Common', color: '#a9c0b1' }, { name: 'Uncommon', color: '#8fdc86' }, { name: 'Rare', color: '#7fc8ff' },
     { name: 'Epic', color: '#c59bff' }, { name: 'Legendary', color: '#ffd479' }, { name: 'Mythic', color: '#ff9d8a' }
@@ -54,12 +54,42 @@
   const POTION_ORDER = Object.keys(POTIONS);
 
   const EQUIP_SLOTS = [
+    'handR', 'handL',
     'helmet', 'shoulder', 'chest', 'hands', 'belt', 'boots',
     'ring1', 'ring2', 'ring3', 'ring4', 'trinket1', 'trinket2', 'potion1', 'potion2'
   ];
   const GEAR_SLOTS = EQUIP_SLOTS.filter((s) => !s.startsWith('potion'));
   const SLOT_TYPE = {};
   EQUIP_SLOTS.forEach((id) => { SLOT_TYPE[id] = id.replace(/\d+$/, ''); });
+
+  /* ------------------------------------------------------------
+     Hand tools — every trade needs the right tool in a hand slot
+     ------------------------------------------------------------ */
+  const TOOLS = [
+    { id: 'tool:pickaxe', kind: 'pickaxe', name: 'Pickaxe', icon: 'pickaxe', desc: 'A sturdy guild pickaxe. Keep it in a hand slot to break stone in the Gloamroot Cavern.' },
+    { id: 'tool:axe', kind: 'axe', name: 'Axe', icon: 'axe', desc: 'A sharp guild hatchet. Keep it in a hand slot to fell timber in the Whisperwood.' },
+    { id: 'tool:sack', kind: 'sack', name: 'Herb Sack', icon: 'sack', desc: 'A woven gathering sack. Carry it in a hand slot to harvest herbs in the Mosslight Glade.' },
+    { id: 'tool:bow', kind: 'bow', name: 'Longbow', icon: 'bow', desc: 'A yew longbow. Keep it in a hand slot to hunt along the Thornwood Trail.' },
+    { id: 'tool:spear', kind: 'spear', name: 'Hunting Spear', icon: 'spear', desc: 'A heavy throwing spear. Keep it in a hand slot as an alternative to the longbow when hunting.' },
+    { id: 'tool:butcherknife', kind: 'butcherknife', name: 'Butcher Knife', icon: 'knife', desc: 'A broad-bladed knife. Keep it in a hand slot to break down game at the Cleaver’s Block.' },
+    { id: 'tool:cookingknife', kind: 'cookingknife', name: 'Cooking Knife', icon: 'knife', desc: 'A fine kitchen knife. Keep it in a hand slot to prep meals over the hearthfire.' },
+    { id: 'tool:hammer', kind: 'hammer', name: 'Smithing Hammer', icon: 'hammer', desc: 'A weighted forging hammer. Keep it in a hand slot to work the Emberdeep Forge.' }
+  ];
+  const TOOL_KINDS = {
+    mining: ['pickaxe'], woodcutting: ['axe'], foraging: ['sack'],
+    hunting: ['bow', 'spear'], butcher: ['butcherknife'], cooking: ['cookingknife'], smithing: ['hammer']
+  };
+  const TOOL_REQ_LABEL = {
+    mining: 'pickaxe', woodcutting: 'axe', foraging: 'herb sack', hunting: 'bow or spear',
+    butcher: 'butcher knife', cooking: 'cooking knife', smithing: 'hammer'
+  };
+  TOOLS.forEach((t) => {
+    ITEMS[t.id] = {
+      id: t.id, name: t.name, slot: 'tool', kind: t.kind, icon: t.icon, tier: 1,
+      rarity: RARITY[1].name, stats: { atk: 0, def: 0, hp: 0, crit: 0, fortune: 0 },
+      value: 0, desc: t.desc, unsellable: true
+    };
+  });
 
   const STYLES = {
     swords: { id: 'swords', name: 'Swords', icon: 'sword', accent: '#cfe6a8', baseDmg: 6, perLevel: 1.1, critBonus: 0.02, critMult: 1.6, lifesteal: 0, tagline: 'Balanced steel. Reliable damage with a fair chance to crit.', verb: 'Slash' },
@@ -95,4 +125,7 @@
   M.itemById = (id) => ITEMS[id] || null;
   M.potionById = (id) => POTIONS[id] || null;
   M.foeById = (id) => FOE_BY_ID[id] || null;
+  M.TOOL_KINDS = TOOL_KINDS;
+  M.TOOL_REQ_LABEL = TOOL_REQ_LABEL;
+  M.BASE_TOOL_IDS = TOOLS.map((t) => t.id);
 })();

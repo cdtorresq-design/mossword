@@ -192,6 +192,22 @@
       };
     });
   }
+  /* The tool for a trade, if one is equipped in either hand slot. */
+  function equippedTool(skillId) {
+    const inv = state.inventory;
+    if (!inv || !inv.equipped) return null;
+    const kinds = (M.TOOL_KINDS && M.TOOL_KINDS[skillId]) || [];
+    for (const slotId of ['handR', 'handL']) {
+      const uid = inv.equipped[slotId];
+      if (!uid) continue;
+      const owned = inv.gear.find((g) => g.uid === uid);
+      const item = owned && M.itemById(owned.baseId);
+      if (item && item.slot === 'tool' && kinds.includes(item.kind)) {
+        return { uid: owned.uid, slotId, item };
+      }
+    }
+    return null;
+  }
   function actionTitle(action) {
     if (!action) return '';
     if (action.type === 'gather') {
@@ -634,7 +650,7 @@
     $, $$, clamp, rand, randInt, pick, esc, later, clearFxTimers, formatDuration,
     saveNow, saveSoon, sfx, showToast,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
-    ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
+    equippedTool, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
     addXp, addCombatXp, performGatherTick, performCombatTick,
     beginAction, stopAction, processDue, applyOffline,
     ACTION_GERUND, ALL_FOUND, MAX_OFFLINE_TICKS
