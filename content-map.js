@@ -6,7 +6,7 @@
    ringed by sandy coast and then the sea — sea tiles are visible
    but you can't stand on them until a boat exists (future).
    Where you stand decides what you can do:
-     Town / forest → timber & herbs · Slime Camp → hunting & combat
+     Town / forest → timber & herbs · Demonic Tree → hunting & combat
      Old Quarry → mining · Butcher/Cooking/Smithing work anywhere.
    Sailing XP: walking costs 1 second per tile; standing on an
    unexplored tile explores it in 3 seconds — fresh ground pays
@@ -26,18 +26,18 @@
     boatEnabled: false   // future: equip a boat to stand on sea tiles
   };
 
-  // Slime Camp — ten tiles just east of town.
+  // Slime Camp → the Demonic Tree: ten tiles on the corrupted ground
+  // in the island's north-east, where the withered great tree stands.
   const campTiles = [
-    { x: 3, y: -2 }, { x: 4, y: -2 },
-    { x: 3, y: -1 }, { x: 4, y: -1 },
-    { x: 3, y: 0 }, { x: 4, y: 0 },
-    { x: 3, y: 1 }, { x: 4, y: 1 },
-    { x: 3, y: 2 }, { x: 4, y: 2 }
+    { x: 1, y: -5 }, { x: 2, y: -5 }, { x: 3, y: -5 },
+    { x: 1, y: -4 }, { x: 2, y: -4 }, { x: 3, y: -4 },
+    { x: 1, y: -3 }, { x: 2, y: -3 }, { x: 3, y: -3 },
+    { x: 2, y: -2 }
   ];
-  // Old Quarry — a 2×2 dig site east of the camp.
+  // Old Quarry — a 2×2 dig site on the eastern hill, below the tree.
   const quarryTiles = [
-    { x: 5, y: 0 }, { x: 6, y: 0 },
-    { x: 5, y: 1 }, { x: 6, y: 1 }
+    { x: 3, y: -1 }, { x: 4, y: -1 },
+    { x: 3, y: 0 }, { x: 4, y: 0 }
   ];
 
   const keyOf = (x, y) => `${x},${y}`;
@@ -47,8 +47,9 @@
   quarryTiles.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
 
   const dist2 = (x, y) => x * x + y * y;
-  // The island is round: land reaches ~6.2 tiles from town, then sea.
-  const SEA_D2 = 38;      // x²+y² beyond this is open sea
+  // The island is big and round (matching the artwork): land reaches
+  // nearly to the frame edges, then sea. Demonic Tree sits at (2, -4).
+  const SEA_D2 = 48;      // x²+y² beyond this is open sea
   function isSeaTile(x, y) { return dist2(x, y) > SEA_D2; }
 
   function terrainAt(x, y) {
@@ -72,7 +73,7 @@
 
   const TERRAIN_LABEL = {
     town: 'Deepwood Town',
-    camp: 'Slime Camp',
+    camp: 'Demonic Tree',
     quarry: 'Old Quarry',
     forest: 'Deepwood Forest',
     coast: 'Sandy Shore',
@@ -81,9 +82,9 @@
 
   const TERRAIN_BLURB = {
     town: 'Timber yard, herb sheds and warm beds. No beasts dare walk here.',
-    camp: 'A blobby, sloppy clearing. Slimes ooze between the tents — bring a weapon.',
+    camp: 'Withered ground under the Demonic Tree. Slimes fester in the dark cracks — bring a weapon.',
     quarry: 'Iron, silver and every ore in the Deepwood sleeps under this rubble.',
-    forest: 'Old oaks and mossy glades. Chop timber and pick herbs anywhere here.',
+    forest: 'Old oaks, willows and mossy glades. Chop timber and pick herbs anywhere here.',
     coast: 'Warm sand and drifting foam. Nothing to gather here yet.',
     sea: 'Open water. You can see it, but you need a boat to stand on it.'
   };
@@ -115,10 +116,10 @@
 
   /* Where to stand for a trade, in words. */
   const GATHER_PLACE = {
-    mining: 'the Old Quarry, east of the Slime Camp',
+    mining: 'the Old Quarry, on the eastern hill',
     woodcutting: 'a forest tile of the Deepwood',
     foraging: 'a forest tile of the Deepwood',
-    hunting: 'the Slime Camp, east of town',
+    hunting: 'the Demonic Tree, north-east of town',
     butcher: 'anywhere on the island',
     cooking: 'anywhere on the island',
     smithing: 'anywhere on the island'
@@ -128,7 +129,7 @@
     mining: 'the Quarry',
     woodcutting: 'the Forest',
     foraging: 'the Forest',
-    hunting: 'the Slime Camp'
+    hunting: 'the Demonic Tree'
   };
 
   function manhattan(ax, ay, bx, by) {

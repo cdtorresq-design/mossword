@@ -203,7 +203,7 @@
         <div class="arena-callout-copy">
           <span class="eyebrow"><span class="dot"></span>The Mosswing Arena</span>
           <h2 id="arena-callout-title">Four combat skills. One arena.</h2>
-          <p>Fight where the beasts live: the Slime Camp east of town crawls with Moss Slimes, Slimelings, Amber Slimes and the dreaded Zombie Slime. Your weapon sets your style — sword, dagger, staff or bare fists. Guild tools can't fight. Walk there on your map, then let the fight tick.</p>
+          <p>Fight where the beasts live: the Demonic Tree north-east of town crawls with Moss Slimes, Slimelings, Amber Slimes and the dreaded Zombie Slime. Your weapon sets your style — sword, dagger, staff or bare fists. Guild tools can't fight. Walk there on your map, then let the fight tick.</p>
           <div class="style-pills">${stylePills}</div>
           <div class="arena-actions">
             <button class="btn btn-primary" type="button" data-view="combat">${icon('swords')} Enter the arena</button>
@@ -411,7 +411,7 @@
     const nav = C.state.navigation;
     const terrain = M.terrainAt(nav.x, nav.y);
     const terrainOk = M.gatherAllowed(skillId, terrain);
-    const SHORT_PLACE = { mining: 'the Quarry', woodcutting: 'the Forest', foraging: 'the Forest', hunting: 'the Slime Camp' };
+    const SHORT_PLACE = { mining: 'the Quarry', woodcutting: 'the Forest', foraging: 'the Forest', hunting: 'the Demonic Tree' };
     const shortPlace = SHORT_PLACE[skillId] || M.GATHER_PLACE[skillId];
     const blocked = !active && (!tool || !terrainOk);
     const blockedTool = !tool;
