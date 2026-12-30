@@ -208,7 +208,7 @@
             <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-combat" aria-pressed="${!!same}">
               ${same ? icon('stop') : icon('swords')} <span>${toggleLabel}</span>
             </button>
-            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (FOE_BY_ID[c.foe] || FOES[0]).tier * 500 - 500) / 100) / 10) + 's against this quarry.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
+            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
           </div>
         </section>
 
