@@ -1050,6 +1050,14 @@
     if (!App.net || typeof App.net.isDebug !== 'function' || !App.net.isDebug()) return;
     const st = C.state;
     st.debug = true;
+    // Keeper sees the whole island charted — no fog, full fast travel.
+    const R = (M.NAV && M.NAV.radius) || 7;
+    const nav = st.navigation;
+    if (nav) {
+      for (let x = -R; x <= R; x++) {
+        for (let y = -R; y <= R; y++) nav.visited[`${x},${y}`] = 1;
+      }
+    }
     if (st.debugApplied) return;
     st.debugApplied = true;
     C.enableDebug();
