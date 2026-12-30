@@ -946,6 +946,12 @@
     // Fast travel: charted ground is known territory — glide there in 1s
     // no matter how far it is. Uncharted ground must be walked frontier-style.
     if (nav.visited[`${tx},${ty}`]) {
+      const destTerrain = M.terrainAt(tx, ty);
+      if (!M.canStand(destTerrain)) {
+        sfx('error');
+        showToast('compass', 'Open sea', 'You can look at the water all you want — you\'ll need a boat to sail it (coming soon).');
+        return;
+      }
       stopNavExplore();
       nav.x = tx;
       nav.y = ty;

@@ -257,8 +257,27 @@
             if (!m) return;
             const x = clampCoord(m[1]);
             const y = clampCoord(m[2]);
+            // Terrain changed over updates: tiles that are open sea now
+            // can't be charted — scrub them so nobody fast-travels onto water.
+            if (!M.canStand(M.terrainAt(x, y))) return;
             nav.visited[`${x},${y}`] = 1;
           });
+        }
+        // If the saved position sits on water, relocate to the nearest standable tile.
+        if (!M.canStand(M.terrainAt(nav.x, nav.y))) {
+          let placed = false;
+          outer:
+          for (let r = 0; r <= R && !placed; r++) {
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const x = Math.max(-R, Math.min(R, nav.x + dx));
+                const y = Math.max(-R, Math.min(R, nav.y + dy));
+                if (M.canStand(M.terrainAt(x, y))) { nav.x = x; nav.y = y; placed = true; break outer; }
+              }
+            }
+          }
+          if (!placed) { nav.x = 0; nav.y = 0; }
         }
         nav.visited[`${nav.x},${nav.y}`] = 1;
       }

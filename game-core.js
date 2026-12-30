@@ -243,6 +243,7 @@
   function exploreCurrentTile() {
     const nav = state.navigation;
     if (!nav) return { explored: false };
+    if (!M.canStand(M.terrainAt(nav.x, nav.y))) return { explored: false };
     const key = `${nav.x},${nav.y}`;
     if (nav.visited[key]) return { explored: false };
     nav.visited[key] = 1;
