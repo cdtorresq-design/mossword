@@ -477,73 +477,95 @@
   }
 
   function islandArt(R) {
-    const C = 7.5; // centre of the 15×15 map in map units
-    const tile = 1;
+    const C = 7.5; // centre of the 15x15 map in map units
     const land = [];
     const details = [];
+    const SAND_R = 6.42;   // sand stays inside the coast ring
+    const GRASS_R = 5.72;
 
-    // Sea
+    // - Sea -
     land.push('<rect width="15" height="15" fill="url(#seaGrad)"/>');
-    // Waves on sea tiles (and a few coast-adjacent ones)
     for (let y = -R; y <= R; y++) {
       for (let x = -R; x <= R; x++) {
-        const t = M.terrainAt(x, y);
-        if (t !== 'sea') continue;
-        if (hash01(x, y, 3) < 0.55) {
-          const cx = x + C - 0.5 + hash01(x, y, 7) * 0.6;
-          const cy = y + C - 0.5 + hash01(x, y, 9) * 0.6;
-          land.push(`<path class="wave" d="M${(cx - 0.28).toFixed(2)} ${cy.toFixed(2)} q.14 -.18 .28 0 q.14 .18 .28 0" fill="none" stroke="#8fc3d8" stroke-width=".07" opacity=".55"/>`);
+        if (M.terrainAt(x, y) !== 'sea') continue;
+        if (hash01(x, y, 3) < 0.5) {
+          const cx = x + C - 0.5 + hash01(x, y, 7) * 0.7;
+          const cy = y + C - 0.5 + hash01(x, y, 9) * 0.7;
+          land.push(`<path class="wave" d="M${(cx - 0.3).toFixed(2)} ${cy.toFixed(2)} q.15 -.2 .3 0 q.15 .2 .3 0" fill="none" stroke="#dff3fb" stroke-width=".075" opacity=".65"/>`);
         }
       }
     }
 
-    // Sand coast (organic blob), foam, then the green heart
-    land.push(`<path d="${blobPath(C, C, 7.05, 0.06, 2.4)}" fill="none" stroke="#d8ecf2" stroke-width=".3" opacity=".55"/>`);
-    land.push(`<path d="${blobPath(C, C, 6.95, 0.065, 2.4)}" fill="#e3cd97"/>`);
-    land.push(`<path d="${blobPath(C, C, 6.7, 0.07, 5.1)}" fill="#efe0ae"/>`);
-    land.push(`<path d="${blobPath(C, C, 6.35, 0.075, 8.9)}" fill="#3f6b44"/>`);
-    land.push(`<path d="${blobPath(C, C, 6.35, 0.075, 8.9)}" fill="none" stroke="#2f5434" stroke-width=".12" opacity=".5"/>`);
-    // a couple of grass shade patches
-    land.push(`<ellipse cx="${(C - 2.4).toFixed(2)}" cy="${(C - 1.6).toFixed(2)}" rx="1.5" ry="1" fill="#47754a" opacity=".5"/>`);
-    land.push(`<ellipse cx="${(C + 2.8).toFixed(2)}" cy="${(C + 2.2).toFixed(2)}" rx="1.8" ry="1.1" fill="#356039" opacity=".55"/>`);
+    // - Shallow turquoise glow around the island -
+    land.push(`<path d="${blobPath(C, C, SAND_R + 0.95, 0.05, 2.4)}" fill="#8fd8e0" opacity=".38"/>`);
+    land.push(`<path d="${blobPath(C, C, SAND_R + 0.55, 0.05, 2.4)}" fill="#b6ecdf" opacity=".5"/>`);
 
-    // Forest: pines on tree tiles, bushes elsewhere
+    // - Beach -
+    land.push(`<path d="${blobPath(C, C, SAND_R + 0.16, 0.04, 2.4)}" fill="#f7ecd0"/>`);
+    land.push(`<path d="${blobPath(C, C, SAND_R, 0.04, 2.4)}" fill="url(#sandGrad)"/>`);
+    land.push(`<path d="${blobPath(C, C, SAND_R, 0.04, 2.4)}" fill="none" stroke="#ffffff" stroke-width=".14" opacity=".85"/>`);
+    for (let a = 0; a < 24; a++) {
+      const ang = (a / 24) * Math.PI * 2 + hash01(a, 4, 71) * 0.2;
+      const rr = SAND_R + 0.18 + hash01(a, 9, 73) * 0.12;
+      land.push(`<circle cx="${(C + Math.cos(ang) * rr).toFixed(2)}" cy="${(C + Math.sin(ang) * rr).toFixed(2)}" r="${(0.05 + hash01(a, 11, 79) * 0.06).toFixed(2)}" fill="#ffffff" opacity=".8"/>`);
+    }
+
+    // - Grass heart -
+    land.push(`<path d="${blobPath(C, C, GRASS_R + 0.18, 0.05, 8.9)}" fill="#79c25c"/>`);
+    land.push(`<path d="${blobPath(C, C, GRASS_R, 0.05, 8.9)}" fill="url(#grassGrad)"/>`);
+    land.push(`<path d="${blobPath(C, C, GRASS_R - 0.7, 0.06, 5.3)}" fill="#5ba648" opacity=".7"/>`);
+    land.push(`<path d="M${(C - 3.4).toFixed(2)} ${(C - 1.2).toFixed(2)} q1.4 -.5 2.6 .1 q1.2 .6 1.1 1.4 q-.1 .8 -1.1 .9" fill="none" stroke="#e8d9a8" stroke-width=".3" opacity=".8" stroke-linecap="round"/>`);
+    land.push(`<path d="M${(C + 1.2).toFixed(2)} ${(C + 2.4).toFixed(2)} q-.4 1 .4 1.8 q.8 .8 1.8 .6" fill="none" stroke="#e8d9a8" stroke-width=".26" opacity=".7" stroke-linecap="round"/>`);
+    for (let i = 0; i < 22; i++) {
+      const hx = C + (hash01(i, 3, 91) - 0.5) * 8.6;
+      const hy = C + (hash01(i, 5, 97) - 0.5) * 8.6;
+      if (Math.hypot(hx - C, hy - C) < GRASS_R - 0.5) {
+        land.push(`<circle cx="${hx.toFixed(2)}" cy="${hy.toFixed(2)}" r=".05" fill="${hash01(i, 7, 101) > 0.5 ? '#ffd479' : '#ff9d8a'}" opacity=".85"/>`);
+      }
+    }
+
+    // - Trees: round leafy canopies with trunks -
     for (let y = -R; y <= R; y++) {
       for (let x = -R; x <= R; x++) {
-        const t = M.terrainAt(x, y);
-        if (t === 'forest') {
-          const cx = x + C - 0.5 + (hash01(x, y, 11) - 0.5) * 0.4;
-          const cy = y + C - 0.5 + (hash01(x, y, 13) - 0.5) * 0.4;
-          if (M.forestHasTrees(x, y) || hash01(x, y, 17) > 0.72) {
-            details.push(pine(cx, cy, 0.62 + hash01(x, y, 19) * 0.22, hash01(x, y, 23) > 0.5 ? 'dark' : 'base'));
-          } else if (hash01(x, y, 29) > 0.62) {
-            details.push(`<ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx=".16" ry=".11" fill="#4a7a4a"/>`);
-          }
+        if (M.terrainAt(x, y) !== 'forest') continue;
+        const cx = x + C - 0.5 + 0.5 + (hash01(x, y, 11) - 0.5) * 0.42;
+        const cy = y + C - 0.5 + 0.5 + (hash01(x, y, 13) - 0.5) * 0.42;
+        if (M.forestHasTrees(x, y) || hash01(x, y, 17) > 0.66) {
+          const s = 0.78 + hash01(x, y, 19) * 0.3;
+          details.push(`<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${s.toFixed(2)})">
+            <ellipse cx=".02" cy=".3" rx=".24" ry=".08" fill="#1e3d28" opacity=".4"/>
+            <rect x="-.045" y=".05" width=".09" height=".26" rx=".03" fill="#6b4a32"/>
+            <circle cx="-.14" cy="-.06" r=".2" fill="#3f8a46"/>
+            <circle cx=".15" cy="-.05" r=".22" fill="#4d9a4e"/>
+            <circle cx="0" cy="-.2" r=".24" fill="#57ab53"/>
+            <circle cx="-.05" cy="-.16" r=".12" fill="#79c25c" opacity=".85"/>
+          </g>`);
+        } else if (hash01(x, y, 29) > 0.6) {
+          details.push(`<ellipse cx="${cx.toFixed(2)}" cy="${(cy + 0.08).toFixed(2)}" rx=".17" ry=".1" fill="#4d9a4e"/>`);
         }
       }
     }
 
-    // Town: little houses around a well
+    // - Town: houses around a well -
     const houses = [[-1, -1, 0], [0, -1, 1], [1, -1, 2], [-1, 0, 1], [1, 0, 0], [-1, 1, 2], [0, 1, 0], [1, 1, 1]];
     houses.forEach(([hx, hy, seed], i) => {
       const off = hash01(hx, hy, 31 + i) * 0.2 - 0.1;
       details.push(house(hx + C - 0.5 + 0.5 + off, hy + C - 0.5 + 0.5 + (hash01(hx, hy, 41) - 0.5) * 0.24, 0.8, seed));
     });
     details.push(`<g transform="translate(${C} ${C})"><ellipse rx=".3" ry=".16" cy=".12" fill="#cfc09a"/><circle r=".14" cy="-.02" fill="#b9ac86"/><circle r=".1" cy="-.02" fill="#0f2318" opacity=".6"/></g>`);
-    // dirt path from town toward the camp
     details.push(`<path d="M${(C + 0.4).toFixed(2)} ${C} q1.2 -.1 1.9 .1 t1.3 .25" fill="none" stroke="#c9b384" stroke-width=".16" opacity=".6" stroke-linecap="round"/>`);
 
-    // Slime camp: tents + glowing slime puddles
+    // - Slime camp: tents + glowing puddles -
     const puddles = [[3, 0], [4, 0], [3, 1], [4, 2]];
     puddles.forEach(([px, py], i) => {
       const cx = px + C - 0.5 + 0.5 + (hash01(px, py, 47) - 0.5) * 0.3;
       const cy = py + C - 0.5 + 0.5 + (hash01(px, py, 53) - 0.5) * 0.3;
       details.push(`<g class="slime-puddle"><ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx="${(0.34 + hash01(px, py, 59) * 0.1).toFixed(2)}" ry="${(0.2 + hash01(px, py, 61) * 0.08).toFixed(2)}" fill="#79c95c" opacity=".85"/><ellipse cx="${(cx - 0.06).toFixed(2)}" cy="${(cy - 0.05).toFixed(2)}" rx=".12" ry=".06" fill="#a8e07f" opacity=".9"/></g>`);
     });
-    details.push(`<g transform="translate(${(3 + C - 0.5 + 0.5 + 0.05).toFixed(2)} ${( -2 + C - 0.5 + 0.5).toFixed(2)})"><path d="M-.3 .18 L0 -.3 L.3 .18 Z" fill="#b5926a"/><path d="M-.3 .18 L0 -.3 L0 .18 Z" fill="#8f6f4d"/><rect x="-.09" y="-.02" width=".18" height=".2" fill="#3d2c1c"/></g>`);
+    details.push(`<g transform="translate(${(3 + C - 0.5 + 0.5 + 0.05).toFixed(2)} ${(-2 + C - 0.5 + 0.5).toFixed(2)})"><path d="M-.3 .18 L0 -.3 L.3 .18 Z" fill="#b5926a"/><path d="M-.3 .18 L0 -.3 L0 .18 Z" fill="#8f6f4d"/><rect x="-.09" y="-.02" width=".18" height=".2" fill="#3d2c1c"/></g>`);
     details.push(`<g transform="translate(${(4 + C - 0.5 + 0.5 + 0.05).toFixed(2)} ${(1 + C - 0.5 + 0.5).toFixed(2)})"><path d="M-.3 .18 L0 -.3 L.3 .18 Z" fill="#b5926a"/><path d="M0 -.3 L.3 .18 L0 .18 Z" fill="#8f6f4d"/><rect x="-.09" y="-.02" width=".18" height=".2" fill="#3d2c1c"/></g>`);
 
-    // Quarry: stepped grey terraces + boulders
+    // - Quarry: stepped terraces + boulders + ladder -
     const qcx = 5.5 + C - 0.5 + 0.5;
     const qcy = 0.5 + C - 0.5 + 0.5;
     details.push(`<g transform="translate(${qcx.toFixed(2)} ${qcy.toFixed(2)})">
@@ -554,24 +576,56 @@
       <path d="M.3 -.42 L.62 -.24 L.4 .02 Z" fill="#76766e"/>
       <circle cx=".55" cy=".3" r=".13" fill="#6e6e66"/>
       <circle cx="-.5" cy=".28" r=".11" fill="#6e6e66"/>
+      <path d="M.1 -.7 L.5 -.15 M.18 -.72 L.56 -.18 M.26 -.74 L.62 -.2" stroke="#8a6a45" stroke-width=".045" fill="none"/>
+      <path d="M.1 -.72 h.5 M.13 -.55 h.5 M.17 -.38 h.48" stroke="#a8794e" stroke-width=".05" fill="none"/>
+    </g>`);
+
+    // - Props: barrel, chest, ship ribs, gull -
+    details.push(`<g transform="translate(${(C - 3.2).toFixed(2)} ${(C + 1.9).toFixed(2)})">
+      <ellipse cy=".22" rx=".22" ry=".07" fill="#1e3d28" opacity=".35"/>
+      <rect x="-.14" y="-.16" width=".28" height=".34" rx=".05" fill="#8a6a45"/>
+      <rect x="-.16" y="-.08" width=".32" height=".07" rx=".03" fill="#5d4630"/>
+      <rect x="-.16" y=".08" width=".32" height=".07" rx=".03" fill="#5d4630"/>
+      <ellipse cx="0" cy="-.16" rx=".14" ry=".05" fill="#a8794e"/>
+    </g>`);
+    details.push(`<g transform="translate(${(C + 3.6).toFixed(2)} ${(C - 2.6).toFixed(2)}) rotate(-6)">
+      <rect x="-.24" y="-.14" width=".48" height=".3" rx=".05" fill="#a8794e"/>
+      <path d="M-.26 -.14 L0 -.3 L.26 -.14 Z" fill="#8a6a45"/>
+      <rect x="-.26" y="-.06" width=".52" height=".07" rx=".03" fill="#6e5236"/>
+      <rect x="-.06" y="-.06" width=".12" height=".14" rx=".03" fill="#d9b45c"/>
+    </g>`);
+    details.push(`<g transform="translate(${(C + 0.6).toFixed(2)} ${(C + 3.4).toFixed(2)})" class="ship-ribs">
+      <path d="M-.6 -.1 q.2 -.5 .6 -.55 M-.3 -.05 q.25 -.55 .7 -.6 M0 -.02 q.3 -.55 .75 -.5 M.35 .05 q.35 -.5 .7 -.4" fill="none" stroke="#a8794e" stroke-width=".09" stroke-linecap="round"/>
+      <path d="M-.55 .1 q.3 .35 .75 .35 M-.2 .18 q.35 .4 .85 .35" fill="none" stroke="#8a6a45" stroke-width=".07" stroke-linecap="round" opacity=".8"/>
+    </g>`);
+    details.push(`<g class="gull" transform="translate(${(C + 4.4).toFixed(2)} ${(C - 5.2).toFixed(2)})">
+      <path d="M-.14 0 q.14 -.12 .28 0 M0 -.02 q.12 -.12 .24 0" fill="none" stroke="#f5f2e8" stroke-width=".06" stroke-linecap="round"/>
+      <circle cx=".05" cy="0" r=".045" fill="#f5f2e8"/>
+      <path d="M.09 0 l.07 .02 -.07 .02z" fill="#e8b84d"/>
     </g>`);
 
     return `<svg class="nav-island" viewBox="0 0 15 15" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <radialGradient id="seaGrad" cx="50%" cy="45%" r="75%">
-          <stop offset="0%" stop-color="#134260"/>
-          <stop offset="60%" stop-color="#0e3550"/>
-          <stop offset="100%" stop-color="#081d2e"/>
+          <stop offset="0%" stop-color="#1a6aa8"/>
+          <stop offset="55%" stop-color="#14548e"/>
+          <stop offset="100%" stop-color="#0d3a66"/>
         </radialGradient>
         <radialGradient id="sandGrad" cx="50%" cy="45%" r="70%">
-          <stop offset="0%" stop-color="#e9d8a4"/>
-          <stop offset="100%" stop-color="#d8bd85"/>
+          <stop offset="0%" stop-color="#f2e3b6"/>
+          <stop offset="100%" stop-color="#e0c98f"/>
+        </radialGradient>
+        <radialGradient id="grassGrad" cx="50%" cy="42%" r="70%">
+          <stop offset="0%" stop-color="#7cc45e"/>
+          <stop offset="65%" stop-color="#5fae4c"/>
+          <stop offset="100%" stop-color="#4d9a42"/>
         </radialGradient>
       </defs>
       ${land.join('')}
       ${details.join('')}
     </svg>`;
   }
+
 
   function navigationView() {
     const state = C.state;

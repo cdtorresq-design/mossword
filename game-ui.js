@@ -943,6 +943,23 @@
     ty = Math.round(Number(ty));
     if (!Number.isFinite(tx) || !Number.isFinite(ty) || Math.abs(tx) > R || Math.abs(ty) > R) return;
     if (navWalkTimer) return; // already walking
+    // Fast travel: charted ground is known territory — glide there in 1s
+    // no matter how far it is. Uncharted ground must be walked frontier-style.
+    if (nav.visited[`${tx},${ty}`]) {
+      stopNavExplore();
+      nav.x = tx;
+      nav.y = ty;
+      C.saveSoon();
+      const token = document.getElementById('nav-token');
+      if (token) token.style.transition = 'left 1s linear, top 1s linear';
+      updateNavHud();
+      sfx('select');
+      setTimeout(() => {
+        if (token) token.style.transition = '';
+        updateNavHud();
+      }, 1050);
+      return;
+    }
     const path = [];
     let sx = nav.x;
     const sy = nav.y;

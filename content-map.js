@@ -46,17 +46,28 @@
   const quarrySet = {};
   quarryTiles.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
 
+  const dist2 = (x, y) => x * x + y * y;
+  // The island is round: land reaches ~6.2 tiles from town, then sea.
+  const SEA_D2 = 38;      // x²+y² beyond this is open sea
+  function isSeaTile(x, y) { return dist2(x, y) > SEA_D2; }
+
   function terrainAt(x, y) {
     x = Math.round(Number(x) || 0);
     y = Math.round(Number(y) || 0);
     const R = NAV.radius;
     if (Math.abs(x) > R || Math.abs(y) > R) return 'sea';
-    if (Math.abs(x) === R || Math.abs(y) === R) return 'sea';   // the open sea around the island
-    if (Math.abs(x) === R - 1 || Math.abs(y) === R - 1) return 'coast'; // sandy shore ring
+    if (isSeaTile(x, y)) return 'sea';
     if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return 'town';
     if (campSet[keyOf(x, y)]) return 'camp';
     if (quarrySet[keyOf(x, y)]) return 'quarry';
+    if (isCoastTile(x, y)) return 'coast';
     return 'forest';
+  }
+
+  /* A coast tile is land that touches the sea — the sandy in-between. */
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function isCoastTile(x, y) {
+    return DIRS.some(([dx, dy]) => isSeaTile(x + dx, y + dy));
   }
 
   const TERRAIN_LABEL = {
@@ -76,7 +87,6 @@
     coast: 'Warm sand and drifting foam. Nothing to gather here yet.',
     sea: 'Open water. You can see it, but you need a boat to stand on it.'
   };
-
   /* What each trade needs under your feet. Butcher / Cooking / Smithing
      are processing trades — they work anywhere on the island. */
   const GATHER_TERRAIN = {
