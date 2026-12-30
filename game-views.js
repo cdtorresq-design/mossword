@@ -227,7 +227,7 @@
           <div class="notes-list">
             <div class="note">
               <span class="note-icon" aria-hidden="true">${icon('hourglass')}</span>
-              <div><strong>Start a task, then let it tick</strong><p>Open a trade and press its start button. Actions fire by themselves every 3–10 seconds, even while you visit other tabs. Progress continues for up to 8 hours while you are away.</p></div>
+              <div class="help-step"><span class="help-num">1</span><div><strong>Start a task, then let it tick</strong><p>Open a trade and press its start button. Actions fire by themselves on a fixed timer — 3 seconds at the first tier, plus half a second per tier — even while you visit other tabs. Progress continues for up to 8 hours while you are away.</p></div></div>
             </div>
             <div class="note">
               <span class="note-icon" aria-hidden="true">${icon('sparkle')}</span>
@@ -448,7 +448,7 @@
             <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" aria-pressed="${!!active}">
               ${active ? icon('stop') : icon(def.icon)} <span>${btnLabel}</span>
             </button>
-            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every 3–10 seconds.` : `Press start and the ${verbLower} runs by itself every 3–10 seconds.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${Math.round((3000 + tierIndex * 500) / 100) / 10}s at this tier.` : `Press start and the ${verbLower} runs by itself — 3s at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
           </div>
         </section>
 
@@ -529,7 +529,7 @@
       <div class="modal-body">
         <div class="help-steps">
           <div class="help-step"><span class="help-num">1</span><div><strong>Choose a trade from the top bar or camp</strong><p>The green pickaxe opens Mining, where Iron is always the first ore. Timber, Herbs, Hunting, Butcher, Cooking and Smithing work the same way with six tiers each — and the trades feed each other: the Butcher turns hunted game into cuts, Cooking turns cuts into meals, and Smithing smelts ore into bars.</p></div></div>
-          <div class="help-step"><span class="help-num">2</span><div><strong>Start an idle task and let it tick</strong><p>Press Start on a trade — or begin a fight in Combat — and the action repeats by itself on a random timer between 3 and 10 seconds. It keeps running while you visit other tabs, and up to 8 hours of progress is simulated while you are away.</p></div></div>
+          <div class="help-step"><span class="help-num">2</span><div><strong>Start an idle task and let it tick</strong><p>Press Start on a trade — or begin a fight in Combat — and the action repeats by itself on a fixed timer: 3 seconds at the first tier, plus half a second for every tier after. It keeps running while you visit other tabs, and up to 8 hours of progress is simulated while you are away.</p></div></div>
           <div class="help-step"><span class="help-num">3</span><div><strong>Every 5 levels unlocks a new tier</strong><p>Level 1 starts with Iron. At levels 5, 10, 15, 20 and 25 a rarer ore — Silver, Gold, Mithril, Adamantite, then Runite — is revealed and your active idle task switches to it automatically.</p></div></div>
           <div class="help-step"><span class="help-num">4</span><div><strong>Break nodes, sell goods, temper tools</strong><p>Emptying a node's integrity bar breaks it and grants bonus goods plus a burst of XP. Sell goods in your satchel for gold, then buy tool tempers in the Guild Smithy for more XP and bigger break bonuses.</p></div></div>
           <div class="help-step"><span class="help-num">5</span><div><strong>Fight, loot and gear up</strong><p>Combat trains Swords, Daggers and Staves as separate skills. Pick a quarry and fight automatically; wins award gold, combat XP, gear and potions. Equip gear in your Pack across every slot, brew herbs into potions, and assign two potion slots to your belt — they are drunk automatically below 50% health.</p></div></div>

@@ -9,7 +9,7 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 ## How to play
 
 - **Sign in first.** The camp gate asks for a Google login before the game starts. Local progress still lives in your browser; signing in additionally keeps the cloud copy and your leaderboard row.
-- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a random **3–10 second** interval — no clicking or holding required. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
+- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a fixed timer that scales with the tier — **3 seconds at the first tier, plus half a second for every tier after**. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
@@ -37,7 +37,7 @@ The trades feed each other. Processing skills consume their source's goods — *
 
 ## Combat
 
-Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an exchange happens every 3–10 seconds until you stop or switch tasks.
+Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an exchange happens on the same tier-scaled timer (3s at the first quarry, +0.5s per tier) until you stop or switch tasks.
 
 - **Three styles, each leveling on its own:**
   - **Swords** — balanced damage and crits.
@@ -112,7 +112,7 @@ Note the board still can't stop a signed-in player from *playing badly on purpos
 - Dedicated **Combat** tab with three leveling styles, six quarry tiers, arena art, floating damage/heal/loot numbers and hit effects.
 - Full **inventory**: equipment slots, pack, gear swapping, selling, potion brewing and belt assignment.
 - **Global leaderboard** backed by a Google Sheet, gated by Google sign-in with server-verified identity; automatic background syncing, an opt-out, and a restorable full cloud save.
-- Idle engine with random 3–10 second ticks, live task banner, countdown bars and offline reports.
+- Idle engine with tier-scaled ticks (3s + 0.5s per tier), live task banner, countdown bars and offline reports.
 - Hand-drawn inline SVG artwork (nodes, foes, backdrops, icons, hero art, favicon) — no external images.
 - Dark-green guild theme, responsive layouts for desktop, tablet and mobile.
 - Synthesized WebAudio sound effects (no audio files), with mute.

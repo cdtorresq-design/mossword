@@ -9,9 +9,10 @@
 
   const SKILL_ORDER = ['mining', 'woodcutting', 'foraging', 'hunting', 'butcher', 'cooking', 'smithing'];
   const IDLE = { minMs: 3000, maxMs: 10000, offlineCapMs: 8 * 60 * 60 * 1000, combatHealThreshold: 0.5 };
-  function rollInterval(kind) {
-    // Every action currently gets a random interval between minMs and maxMs (hard cap: 10s).
-    return Math.round(IDLE.minMs + Math.random() * (IDLE.maxMs - IDLE.minMs));
+  function rollInterval(kind, tierIndex) {
+    // Deterministic per tier: 3 seconds at tier 1, +0.5s for every tier after.
+    const idx = Math.max(0, Math.min(9, Math.floor(Number(tierIndex) || 0)));
+    return IDLE.minMs + idx * 500;
   }
 
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }

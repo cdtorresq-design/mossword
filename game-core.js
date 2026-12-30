@@ -491,13 +491,27 @@
 
   function beginAction(payload) {
     const now = Date.now();
-    const intervalMs = clamp(Math.round(M.rollInterval(payload.type)), 1000, M.IDLE.maxMs);
+    const intervalMs = clamp(Math.round(M.rollInterval(payload.type, actionTierIndex(payload))), 1000, M.IDLE.maxMs);
     state.action = Object.assign({}, payload, {
       startedAt: now, intervalMs, nextAt: now + intervalMs, paused: false, remainingMs: 0
     });
     saveNow();
     emit('action', { action: state.action });
     return state.action;
+  }
+
+  // Tier index of the running action: gathering tiers and quarry tiers both
+  // scale the action interval (tier 1 = 3s, +0.5s per tier).
+  function actionTierIndex(act) {
+    if (!act) return 0;
+    if (act.type === 'gather') {
+      const def = SKILLS[act.skillId];
+      if (!def) return 0;
+      const i = def.tiers.findIndex((t) => t.id === act.tierId);
+      return i >= 0 ? i : 0;
+    }
+    const foe = FOE_BY_ID[act.foeId] || FOES[0];
+    return FOES.indexOf(foe);
   }
 
   function stopAction() {
@@ -515,7 +529,7 @@
       guard += 1;
       const act = state.action;
       const result = act.type === 'combat' ? performCombatTick(act) : performGatherTick(act, { offline: false });
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type)), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
       act.nextAt = now + act.intervalMs;
       results.push(result);
     }
@@ -594,11 +608,11 @@
       const res = act.type === 'combat' ? performCombatTick(act) : performGatherTick(act, { offline: true });
       res.offline = true;
       accumulateOffline(summary, res, act);
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type)), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
       act.nextAt += act.intervalMs;
     }
     if (state.action === act && (cappedTicks || act.nextAt <= now)) {
-      act.intervalMs = clamp(Math.round(M.rollInterval(act.type)), 1000, M.IDLE.maxMs);
+      act.intervalMs = clamp(Math.round(M.rollInterval(act.type, actionTierIndex(act))), 1000, M.IDLE.maxMs);
       act.nextAt = now + act.intervalMs;
     }
     if (summary.ticks === 0) { state.lastSeen = now; return null; }

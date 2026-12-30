@@ -737,10 +737,9 @@
     const state = C.state;
     const c = state.combat;
     if (!STYLES[styleId] || c.style === styleId) return;
-    const oldStats = M.combatStats(state);
     c.style = styleId;
     const newStats = M.combatStats(state);
-    if (newStats.maxHp > oldStats.maxHp && c.hp > 0) c.hp += newStats.maxHp - oldStats.maxHp;
+    // Keep the same absolute health when the style changes — no free healing.
     c.hp = clamp(Math.round(c.hp) || 1, 1, newStats.maxHp);
     const act = state.action;
     if (act && act.type === 'combat') {
@@ -803,7 +802,8 @@
   function reconcileCombatHp(oldMax) {
     const c = C.state.combat;
     const newStats = M.combatStats(C.state);
-    if (newStats.maxHp > oldMax && c.hp > 0) c.hp += newStats.maxHp - oldMax;
+    // Keep the same absolute health when gear changes — swapping weapons
+    // mid-fight must never heal the player. Only clamp to the new maximum.
     c.hp = clamp(Math.round(c.hp) || 1, 1, newStats.maxHp);
   }
 
