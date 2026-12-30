@@ -27,7 +27,7 @@
 
   function parseHash() {
     const raw = (location.hash || '').replace(/^#\/?/, '').toLowerCase();
-    if (SKILLS[raw] || raw === 'camp' || raw === 'combat' || raw === 'inventory' || raw === 'leaderboard') return raw;
+    if (SKILLS[raw] || raw === 'camp' || raw === 'combat' || raw === 'inventory' || raw === 'leaderboard' || raw === 'navigation') return raw;
     return 'camp';
   }
 
@@ -36,6 +36,7 @@
     if (route === 'combat') return 'Combat — Mossword';
     if (route === 'inventory') return 'Inventory — Mossword';
     if (route === 'leaderboard') return 'Leaderboard — Mossword';
+    if (route === 'navigation') return 'Navigation — Mossword';
     return `${SKILLS[route].name} — Mossword`;
   }
 
@@ -46,6 +47,7 @@
     if (route === 'camp') html = V.campView();
     else if (route === 'combat') html = V.combatView();
     else if (route === 'inventory') html = V.inventoryView();
+    else if (route === 'navigation') html = V.navigationView ? V.navigationView() : '';
     else if (route === 'leaderboard') html = V.boardView ? V.boardView() : '';
     else html = V.skillView(route);
     C.els.view.innerHTML = html;
@@ -76,7 +78,7 @@
   }
 
   function navigate(view, opts) {
-    if (!SKILLS[view] && view !== 'camp' && view !== 'combat' && view !== 'inventory' && view !== 'leaderboard') view = 'camp';
+    if (!SKILLS[view] && view !== 'camp' && view !== 'combat' && view !== 'inventory' && view !== 'leaderboard' && view !== 'navigation') view = 'camp';
     if (parseHash() === view) {
       if (C.route !== view) { C.setRoute(view); renderRoute(); }
       handleAfterNav(opts);
@@ -424,8 +426,10 @@
       } else if (C.route === 'combat') {
         if (r.defeated) sfx('error');
         else if (r.enemyDefeated) sfx('break');
-        else if (r.crit) sfx('crit');
-        else sfx('hit');
+        else {
+          sfx('foe-' + r.foeId);
+          if (r.crit) sfx('crit');
+        }
         if (r.potionUsed) sfx('potion');
         spawnCombatPopups(r);
         playCombatFx(r);
@@ -817,7 +821,15 @@
       renderPreservingScroll();
       return;
     }
-    // Starting a trade requires the right tool equipped in a hand slot.
+    // Starting a trade requires standing in the right place…
+    const nav = state.navigation;
+    const terrain = M.terrainAt(nav.x, nav.y);
+    if (!M.gatherAllowed(skillId, terrain)) {
+      sfx('error');
+      showToast('compass', 'Wrong spot on the map', `${def.name} needs ${M.GATHER_PLACE[skillId]}. Open your Navigation map and walk there.`);
+      return;
+    }
+    // …and the right tool equipped in a hand slot.
     const tool = C.equippedTool(skillId);
     if (!tool) {
       const req = M.TOOL_REQ_LABEL[skillId] || 'tool';
@@ -837,6 +849,81 @@
     C.stopAction();
     sfx('select');
     renderPreservingScroll();
+  }
+
+  /* ------------------------------------------------------------
+     Navigation — walking the Deepwood map
+     ------------------------------------------------------------ */
+
+  let navWalkTimer = null;
+
+  function moveTokenDom() {
+    const nav = C.state.navigation;
+    const token = document.getElementById('nav-token');
+    if (!token || !nav) return;
+    const R = M.NAV.radius;
+    const step = 100 / (2 * R + 1);
+    token.style.left = `${((nav.x + R) + 0.5) * step}%`;
+    token.style.top = `${((nav.y + R) + 0.5) * step}%`;
+  }
+
+  function updateNavHud() {
+    moveTokenDom();
+    const nav = C.state.navigation;
+    if (!nav) return;
+    const loc = document.getElementById('nav-loc');
+    if (loc) loc.textContent = `${M.TERRAIN_LABEL[M.terrainAt(nav.x, nav.y)]} (${nav.x}, ${nav.y})`;
+    $$('.nav-tile').forEach((tile) => {
+      const x = Number(tile.dataset.x);
+      const y = Number(tile.dataset.y);
+      const adj = Math.abs(x - nav.x) + Math.abs(y - nav.y) === 1;
+      tile.classList.toggle('is-step', adj);
+    });
+    const can = document.getElementById('nav-can');
+    if (can) {
+      const terrain = M.terrainAt(nav.x, nav.y);
+      const ok = Object.keys(SKILLS).filter((id) => M.gatherAllowed(id, terrain));
+      can.innerHTML = ok.length
+        ? ok.map((id) => `<span class="nav-can-chip">${icon(SKILLS[id].icon)}${SKILLS[id].name}</span>`).join('')
+        : '<span class="nav-can-chip">Rest here</span>';
+    }
+  }
+
+  function navWalkTo(tx, ty) {
+    const nav = C.state.navigation;
+    if (!nav) return;
+    const R = M.NAV.radius;
+    tx = Math.round(Number(tx));
+    ty = Math.round(Number(ty));
+    if (!Number.isFinite(tx) || !Number.isFinite(ty) || Math.abs(tx) > R || Math.abs(ty) > R) return;
+    if (navWalkTimer) return; // already walking
+    const path = [];
+    let sx = nav.x;
+    const sy = nav.y;
+    while (sx !== tx) { sx += Math.sign(tx - sx); path.push([sx, sy]); }
+    let cy = sy;
+    while (cy !== ty) { cy += Math.sign(ty - cy); path.push([sx, cy]); }
+    if (!path.length) return;
+    let i = 0;
+    const stepOnce = () => {
+      if (i >= path.length) { navWalkTimer = null; renderPreservingScroll(); return; }
+      const [x, y] = path[i++];
+      const res = C.navStepTo(x, y);
+      if (res.moved) {
+        updateNavHud();
+        if (res.leveled) {
+          sfx('level');
+          showToast('sparkle', 'Navigation level up', `Your Navigation is now level ${C.state.navigation.level}.`);
+        } else if (res.discovered) {
+          sfx('select');
+          showToast('compass', 'New place discovered', `${M.TERRAIN_LABEL[res.terrain]} (${x}, ${y}) — +${res.xpGain} Navigation XP.`);
+        }
+        navWalkTimer = setTimeout(stepOnce, 150);
+      } else {
+        navWalkTimer = null;
+      }
+    };
+    stepOnce();
   }
 
   function upgradeTool() {
@@ -877,6 +964,14 @@
       C.stopAction();
       sfx('select');
       renderPreservingScroll();
+      return;
+    }
+    // Combat only happens where beasts live — the Slime Camp, for now.
+    const nav = state.navigation;
+    const terrain = M.terrainAt(nav.x, nav.y);
+    if (!M.combatAllowed(terrain)) {
+      sfx('error');
+      showToast('compass', 'No beasts here', 'Creatures only lurk in the Slime Camp, east of Deepwood Town. Walk there on your Navigation map to fight.');
       return;
     }
     // Guild tools can't fight — only weapons (or empty hands → Unarmed) may train.
@@ -1245,6 +1340,7 @@
     switch (action) {
       case 'toggle-gather': toggleGather(actionBtn.dataset.skill || C.route, actionBtn.dataset.tier); break;
       case 'toggle-combat': toggleCombat(); break;
+      case 'nav-goto': navWalkTo(actionBtn.dataset.x, actionBtn.dataset.y); break;
       case 'stop-task': stopTask(); break;
       case 'select-tier': selectTier(actionBtn.dataset.tier); break;
       case 'upgrade-tool': upgradeTool(); break;

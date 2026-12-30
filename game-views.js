@@ -149,7 +149,8 @@
         <span>${unlocked ? 'Found' : `Level ${t.req}`}</span>
       </div>`;
     }).join('');
-    const maxTotal = (SKILL_ORDER.length + STYLE_ORDER.length) * MAX_LEVEL;
+    const maxTotal = (SKILL_ORDER.length + STYLE_ORDER.length + 1) * MAX_LEVEL;
+    const nav = state.navigation;
     const stylePills = STYLE_ORDER.map((id) => {
       const st = STYLES[id];
       const lvl = state.combat.skills[id].level;
@@ -172,6 +173,7 @@
             <div class="hero-stat"><strong>${fmt(C.totalLevel())}<small>/ ${fmt(maxTotal)}</small></strong><span>Total level</span></div>
             <div class="hero-stat"><strong>${fmt(state.gold)}<small>gold</small></strong><span>Guild purse</span></div>
             <div class="hero-stat"><strong>${C.bestUnlocked('mining', ms.level).name}</strong><span>Finest ore</span></div>
+            <div class="hero-stat"><strong>${nav.level}<small>lvl</small></strong><span>Navigation</span></div>
             <div class="hero-stat"><strong class="hero-stat-task">${act ? esc(C.actionTitle(act)) : 'Resting'}</strong><span>Current task</span></div>
           </div>
         </div>
@@ -201,7 +203,7 @@
         <div class="arena-callout-copy">
           <span class="eyebrow"><span class="dot"></span>The Mosswing Arena</span>
           <h2 id="arena-callout-title">Four combat skills. One arena.</h2>
-          <p>Your weapon sets your style: wield a Sword for balanced steel, a Dagger for crits, a Staff for heavy siphoning magic — or fight Unarmed with empty hands. Guild tools can't fight. Pick a quarry, let the fight tick on its own, and collect gold, XP, gear and potions.</p>
+          <p>Fight where the beasts live: the Slime Camp east of town crawls with Moss Slimes, Slimelings, Amber Slimes and the dreaded Zombie Slime. Your weapon sets your style — sword, dagger, staff or bare fists. Guild tools can't fight. Walk there on your map, then let the fight tick.</p>
           <div class="style-pills">${stylePills}</div>
           <div class="arena-actions">
             <button class="btn btn-primary" type="button" data-view="combat">${icon('swords')} Enter the arena</button>
@@ -406,7 +408,14 @@
     const hintSwitch = otherActive ? ' Starting this trade will switch your current idle task.' : '';
     const tool = C.equippedTool(skillId);
     const reqLabel = M.TOOL_REQ_LABEL[skillId] || 'tool';
-    const blocked = !active && !tool;
+    const nav = C.state.navigation;
+    const terrain = M.terrainAt(nav.x, nav.y);
+    const terrainOk = M.gatherAllowed(skillId, terrain);
+    const SHORT_PLACE = { mining: 'the Quarry', woodcutting: 'the Forest', foraging: 'the Forest', hunting: 'the Slime Camp' };
+    const shortPlace = SHORT_PLACE[skillId] || M.GATHER_PLACE[skillId];
+    const blocked = !active && (!tool || !terrainOk);
+    const blockedTool = !tool;
+    const blockedTerrain = !terrainOk;
 
     return `<div class="view-skill">
       ${taskBannerHtml({ hideGatherSkill: skillId })}
@@ -472,10 +481,18 @@
             ${active ? `<div class="tick-panel is-live" role="progressbar" aria-label="Next ${gerund} action">
               <div class="progress is-thin"><span data-clock="bar" style="width:0%"></span></div>
             </div>` : ''}
-            <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" ${blocked ? 'disabled aria-disabled="true"' : ''} aria-pressed="${!!active}" ${blocked ? `title="Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in your Inventory first"` : ''}>
-              ${active ? icon('stop') : icon(blocked ? 'hand' : def.icon)} <span>${blocked ? `Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} first` : btnLabel}</span>
+            <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" ${blockedTool ? `data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}"` : blockedTerrain ? 'data-view="navigation"' : `data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}"`} ${blocked && !blockedTerrain ? 'disabled aria-disabled="true"' : ''} aria-pressed="${!!active}" ${blockedTool ? `title="Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in your Inventory first"` : ''}>
+              ${active ? icon('stop') : icon(blocked ? (blockedTerrain ? 'compass' : 'hand') : def.icon)} <span>${blocked ? (blockedTerrain ? `Walk to ${shortPlace}` : `Equip ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} first`) : btnLabel}</span>
             </button>
-            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${M.intervalLabel(index)} at this tier.` : blocked ? `${def.name} needs ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in a hand slot. Open your Inventory, then press start.` : `Press start and the ${verbLower} runs by itself — one action every ${M.intervalLabel(0)} at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${M.intervalLabel(index)} at this tier.` : blockedTool ? `${def.name} needs ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} in a hand slot. Open your Inventory, then press start.` : blockedTerrain ? `${def.name} needs ${M.GATHER_PLACE[skillId]} — press Walk and your guild will head over the map.` : `Press start and the ${verbLower} runs by itself — one action every ${M.intervalLabel(0)} at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <div class="loc-note ${terrainOk ? 'is-ok' : 'is-wrong'}">
+              <span class="loc-note-icon" aria-hidden="true">${icon('compass')}</span>
+              <div class="loc-note-copy">
+                <strong>You are at ${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong>
+                <span>${terrainOk ? `Good — ${def.name.toLowerCase()} works here.` : `${def.name} needs ${M.GATHER_PLACE[skillId]}.`}</span>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" data-view="navigation" aria-label="Open the Navigation map">Map ${icon('arrowRight')}</button>
+            </div>
             <div class="hand-cell ${tool ? 'is-armed' : 'is-empty'}" data-tip-hand="1">
               <span class="hand-cell-icon" aria-hidden="true">${icon(tool ? tool.item.icon : 'hand')}</span>
               <div class="hand-cell-info">

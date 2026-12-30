@@ -74,6 +74,9 @@
     const state = C.state;
     const combat = state.combat;
     const hands = C.equippedCombatStyle();
+    const nav = state.navigation;
+    const terrain = M.terrainAt(nav.x, nav.y);
+    const areaOk = M.combatAllowed(terrain);
     const act = state.action;
     const activeCombat = act && act.type === 'combat';
     // Your weapon defines your style — auto-switch while not mid-fight.
@@ -82,7 +85,9 @@
     const styleId = stats.styleId;
     const style = stats.style;
     const skill = combat.skills[styleId];
-    const foe = FOE_BY_ID[combat.foe] || FOES[0];
+    // Distant quarries are future areas — if an old save points at one, fall back home.
+    if (!FOE_BY_ID[combat.foe] || FOE_BY_ID[combat.foe].future) combat.foe = FOES.filter((f) => !f.future)[0].id;
+    const foe = FOE_BY_ID[combat.foe] || FOES.filter((f) => !f.future)[0];
     const rank = M.combatRank(state);
     const same = activeCombat && act.style === styleId && act.foeId === foe.id;
     const otherActive = act && !same;
@@ -115,7 +120,7 @@
       </div>`;
     }).join('');
 
-    const foeCards = FOES.map((f) => {
+    const foeCards = FOES.filter((f) => !f.future).map((f) => {
       const unlocked = f.req <= rank;
       const selected = f.id === foe.id;
       const sub = unlocked
@@ -127,6 +132,7 @@
         ${!unlocked ? `<span class="foe-lock" aria-hidden="true">${icon('lock')}</span>` : selected ? `<span class="foe-check" aria-hidden="true">${icon('check')}</span>` : ''}
       </button>`;
     }).join('');
+    const futureCount = FOES.filter((f) => f.future).length;
 
     const beltMini = (belt) => belt.potion
       ? `${icon('potion')}<b id="belt-mini-${belt.slotId === 'potion1' ? '1' : '2'}">${belt.qty}</b>`
@@ -163,12 +169,12 @@
         <section class="panel stage-panel combat-stage ${same ? 'is-idle-active' : ''}" aria-label="Combat arena">
           <div class="stage-head">
             <div class="stage-head-left">
-              <span class="stage-pin">${icon('pin')}Mosswing Arena</span>
+              <span class="stage-pin">${icon('pin')}${areaOk ? 'Slime Camp' : M.TERRAIN_LABEL[terrain]}</span>
               <span class="stage-title"><span>${foe.name}</span> · Tier ${foe.tier}</span>
             </div>
             ${same
               ? `<span class="stage-chip is-live">${icon('clock')} Fighting · <span data-clock="text">…</span></span>`
-              : `<span class="stage-chip">Idle · auto-fights</span>`}
+              : `<span class="stage-chip">${areaOk ? 'Idle · auto-fights' : 'Wrong area · walk to the camp'}</span>`}
           </div>
           <div class="stage-scene scene-combat">
             ${M.sceneArt('combat')}
@@ -211,10 +217,11 @@
               </div>
               <div class="progress is-thin">${same ? `<span data-clock="bar" style="width:0%;background:${style.accent}"></span>` : `<span style="width:0%"></span>`}</div>
             </div>
-            <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-combat" aria-pressed="${!!same}" ${hands.blocked && !same ? 'disabled aria-disabled="true"' : ''}>
-              ${same ? icon('stop') : icon(hands.blocked ? 'hand' : style.icon)} <span>${same ? toggleLabel : hands.blocked ? 'Hands full of tools' : toggleLabel}</span>
+            <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" ${!areaOk && !same ? 'data-view="navigation"' : 'data-action="toggle-combat"'} ${hands.blocked && !same ? 'disabled aria-disabled="true"' : ''} aria-pressed="${!!same}">
+              ${same ? icon('stop') : icon(!areaOk ? 'compass' : hands.blocked ? 'hand' : style.icon)} <span>${same ? toggleLabel : !areaOk ? 'Walk to the Slime Camp' : hands.blocked ? 'Hands full of tools' : toggleLabel}</span>
             </button>
-            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
+            <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : !areaOk ? 'The beasts are all in the Slime Camp, east of Deepwood Town. Press Walk and your guild will head over the map.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
+          ${!areaOk && !same ? `<div class="loc-note is-wrong"><span class="loc-note-icon" aria-hidden="true">${icon('compass')}</span><div class="loc-note-copy"><strong>You are at ${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong><span>Combat needs the Slime Camp — walk east of town until you smell slime.</span></div><button class="btn btn-ghost btn-sm" type="button" data-view="navigation" aria-label="Open the Navigation map">Map ${icon('arrowRight')}</button></div>` : ''}
           </div>
         </section>
 
@@ -237,6 +244,7 @@
             <div class="info-card-head">${icon('skull')}Quarry · combat rank ${rank}</div>
             <h3 id="quarry-title">Choose a foe</h3>
             <div class="foe-list">${foeCards}</div>
+            <p class="foe-future-note">${icon('info')} ${futureCount} distant quarries — Thicket Boars, Gloomfang Wolves, the Bog Troll, the Grave Knight and the Dusk Wyrm — roam lands that future areas will open.</p>
           </section>
 
           <section class="panel info-card potion-belt-card" aria-labelledby="belt-title">
@@ -418,5 +426,97 @@
     </div>`;
   }
 
-  Object.assign(App.views, { combatView, inventoryView, gearIcon, statParts, slotLabel });
+  /* ------------------------------------------------------------
+     Navigation view — the tiled Deepwood map
+     ------------------------------------------------------------ */
+
+  function navigationView() {
+    const state = C.state;
+    const nav = state.navigation;
+    const R = M.NAV.radius;
+    const terrain = M.terrainAt(nav.x, nav.y);
+    const pct = C.xpPct(nav);
+    const need = M.xpToNext(nav.level);
+    const xpText = nav.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(nav.xp)} / ${fmt(need)} XP`;
+    const step = 100 / (2 * R + 1);
+
+    const tiles = [];
+    for (let y = -R; y <= R; y++) {
+      for (let x = -R; x <= R; x++) {
+        const t = M.terrainAt(x, y);
+        const adj = Math.abs(x - nav.x) + Math.abs(y - nav.y) === 1;
+        const here = x === nav.x && y === nav.y;
+        const visited = !!nav.visited[`${x},${y}`];
+        const label = `${M.TERRAIN_LABEL[t]} (${x}, ${y})${here ? ' — you are here' : adj ? ' — one step away' : visited ? ' — explored' : ' — unexplored'}`;
+        tiles.push(`<button class="nav-tile t-${t} ${adj ? 'is-step' : ''} ${visited ? 'is-seen' : 'is-fog'}" type="button" data-action="nav-goto" data-x="${x}" data-y="${y}" aria-label="${label}${here ? '' : '. Press to walk there.'}" ${here ? 'aria-current="location"' : ''}>
+          ${t === 'town' ? '<span class="tile-mark" aria-hidden="true">' + icon('pack') + '</span>' : t === 'camp' ? '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>' : t === 'quarry' ? '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>' : ''}
+        </button>`);
+      }
+    }
+
+    const areas = [
+      { name: 'Deepwood Town', at: '0, 0', icon: 'pack', what: 'Timber and herbs in the yards; rest and trade.' },
+      { name: 'Slime Camp', at: '3–6, −1–2', icon: 'skull', what: 'Hunting and combat — four slimy residents.' },
+      { name: 'Old Quarry', at: '6–7, 1–2', icon: 'pickaxe', what: 'All ores are mined here, Iron to Crystalum.' }
+    ].map((a) => `<div class="nav-area"><span class="nav-area-icon" aria-hidden="true">${icon(a.icon)}</span><div><strong>${a.name} <em>${a.at}</em></strong><span>${a.what}</span></div></div>`).join('');
+
+    const canHere = Object.keys(SKILLS).filter((id) => M.gatherAllowed(id, terrain));
+
+    return `<div class="view-nav">
+      ${App.views.taskBannerHtml()}
+      <div class="skill-top">
+        <button class="crumb" type="button" data-view="camp">${icon('arrowLeft')} Camp</button>
+        <div class="skill-title">
+          <span class="skill-title-icon nav-title-icon" aria-hidden="true">${icon('compass')}</span>
+          <div><h1>Navigation</h1><p>A tiled map of the Deepwood. Walk from tile to tile — new ground teaches Navigation, and your location decides what you can gather and hunt.</p></div>
+        </div>
+        <div class="skill-level-card">
+          <div class="level-orb"><span>Level</span><strong>${nav.level}</strong></div>
+          <div class="skill-level-info">
+            <div class="xp-label"><span>Navigation experience</span><strong>${xpText}</strong></div>
+            <div class="progress"><span style="width:${pct.toFixed(1)}%"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-layout">
+        <section class="panel map-panel" aria-labelledby="map-title">
+          <div class="panel-heading">
+            <h3 id="map-title">The Deepwood</h3>
+            <span class="nav-loc-chip">${icon('pin')}<strong id="nav-loc">${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong></span>
+          </div>
+          <div class="nav-map" id="nav-map" role="grid" aria-label="Deepwood map, ${2 * R + 1} by ${2 * R + 1} tiles">
+            ${tiles.join('')}
+            <span class="nav-token" id="nav-token" style="left:${((nav.x + R) + 0.5) * step}%;top:${((nav.y + R) + 0.5) * step}%" aria-hidden="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e8f7cf" stroke="#163a29" stroke-width="2"/><circle cx="12" cy="9.6" r="3.1" fill="#163a29"/><path d="M5.6 19a6.6 6.6 0 0 1 12.8 0" fill="#163a29"/></svg>
+            </span>
+          </div>
+          <div class="map-legend">
+            <span class="legend-chip t-town">${icon('pack')} Town (0, 0)</span>
+            <span class="legend-chip t-camp">${icon('skull')} Slime Camp</span>
+            <span class="legend-chip t-quarry">${icon('pickaxe')} Old Quarry</span>
+            <span class="legend-chip t-forest">${icon('leaf')} Forest</span>
+            <span class="legend-hint">Press any tile — your guild walks tile by tile.</span>
+          </div>
+        </section>
+
+        <aside class="info-col nav-info-col">
+          <section class="panel info-card" aria-labelledby="nav-here-title">
+            <div class="info-card-head">${icon('pin')}You are standing at</div>
+            <h3 id="nav-here-title">${M.TERRAIN_LABEL[terrain]} <em>(${nav.x}, ${nav.y})</em></h3>
+            <p class="info-desc">${M.TERRAIN_BLURB[terrain]}</p>
+            <div class="nav-can">${canHere.length ? canHere.map((id) => `<span class="nav-can-chip">${icon(SKILLS[id].icon)}${SKILLS[id].name}</span>`).join('') : '<span class="nav-can-chip">Rest here</span>'}</div>
+            <p class="next-unlock-note">First visit to any tile is worth the most — fresh ground pays +25 XP plus 10 per tile of distance from town.</p>
+          </section>
+          <section class="panel info-card" aria-labelledby="nav-areas-title">
+            <div class="info-card-head">${icon('compass')}Places of the Deepwood</div>
+            <h3 id="nav-areas-title">Known landmarks</h3>
+            ${areas}
+          </section>
+        </aside>
+      </div>
+    </div>`;
+  }
+
+  Object.assign(App.views, { combatView, inventoryView, navigationView, gearIcon, statParts, slotLabel });
 })();

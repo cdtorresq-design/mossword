@@ -106,12 +106,15 @@
   const STYLE_ORDER = ['unarmed', 'swords', 'daggers', 'staves'];
 
   const FOES = [
-    { id: 'slime', name: 'Moss Slime', req: 1, hp: 24, dmg: 4, xp: 16, gold: [3, 6], tier: 1, lootChance: 0.34, potionChance: 0.22, blurb: 'A wobbling blob of pondwater and bright green moss. Slow, squishy, and perfect first practice.' },
-    { id: 'boar', name: 'Thicket Boar', req: 5, hp: 60, dmg: 7, xp: 38, gold: [8, 13], tier: 2, lootChance: 0.34, potionChance: 0.22, blurb: 'Bad-tempered and all tusk. It charges first and asks questions never.' },
-    { id: 'wolf', name: 'Gloomfang Wolf', req: 10, hp: 125, dmg: 12, xp: 78, gold: [18, 28], tier: 3, lootChance: 0.34, potionChance: 0.22, blurb: 'A lean shadow with moonlit eyes. It hunts in silence and strikes for the throat.' },
-    { id: 'troll', name: 'Bog Troll', req: 15, hp: 240, dmg: 18, xp: 150, gold: [36, 52], tier: 4, lootChance: 0.36, potionChance: 0.24, blurb: 'A moss-backed brute that pulls its club from the mire. Slow to swing, awful to be hit by.' },
-    { id: 'knight', name: 'Grave Knight', req: 20, hp: 430, dmg: 27, xp: 260, gold: [64, 92], tier: 5, lootChance: 0.38, potionChance: 0.24, blurb: 'Empty armour that still remembers its oath. Its blade sings with cold green fire.' },
-    { id: 'wyrm', name: 'Dusk Wyrm', req: 25, hp: 760, dmg: 40, xp: 440, gold: [115, 165], tier: 6, lootChance: 0.42, potionChance: 0.26, blurb: 'The deepwood’s oldest terror. Wings like a storm cloud, scales like old emeralds.' }
+    { id: 'slime', name: 'Moss Slime', req: 1, hp: 24, dmg: 4, xp: 16, gold: [3, 6], tier: 1, lootChance: 0.34, potionChance: 0.22, area: 'camp', sound: 'slime', blurb: 'A wobbling blob of pondwater and bright green moss. Slow, squishy, and perfect first practice.' },
+    { id: 'slimeling', name: 'Slimeling', req: 5, hp: 60, dmg: 6, xp: 38, gold: [8, 13], tier: 2, lootChance: 0.34, potionChance: 0.22, area: 'camp', sound: 'slimeling', blurb: 'A palm-sized bubble of moss-water with far too much confidence. It bounces first and thinks later.' },
+    { id: 'amberslime', name: 'Amber Slime', req: 10, hp: 125, dmg: 11, xp: 78, gold: [18, 28], tier: 3, lootChance: 0.34, potionChance: 0.22, area: 'camp', sound: 'amberslime', blurb: 'A slow puddle of fossilized sap. Heavy, golden and gloopy — every step sticks to the floor.' },
+    { id: 'zombieslime', name: 'Zombie Slime', req: 15, hp: 240, dmg: 17, xp: 150, gold: [36, 52], tier: 4, lootChance: 0.36, potionChance: 0.24, area: 'camp', sound: 'zombieslime', blurb: 'What is left when a slime wanders into the graveyard and forgets the way home. It drags itself uphill.' },
+    { id: 'boar', name: 'Thicket Boar', req: 20, hp: 60, dmg: 7, xp: 38, gold: [8, 13], tier: 2, lootChance: 0.34, potionChance: 0.22, future: true, blurb: 'Bad-tempered and all tusk. It charges first and asks questions never. (A future area roams with these.)' },
+    { id: 'wolf', name: 'Gloomfang Wolf', req: 25, hp: 125, dmg: 12, xp: 78, gold: [18, 28], tier: 3, lootChance: 0.34, potionChance: 0.22, future: true, blurb: 'A lean shadow with moonlit eyes. (A future area roams with these.)' },
+    { id: 'troll', name: 'Bog Troll', req: 30, hp: 240, dmg: 18, xp: 150, gold: [36, 52], tier: 4, lootChance: 0.36, potionChance: 0.24, future: true, blurb: 'A moss-backed brute that pulls its club from the mire. Slated for the deep mires — a future area.' },
+    { id: 'knight', name: 'Grave Knight', req: 40, hp: 430, dmg: 27, xp: 260, gold: [64, 92], tier: 5, lootChance: 0.38, potionChance: 0.24, future: true, blurb: 'Empty armour that still remembers its oath. Slated for a future area.' },
+    { id: 'wyrm', name: 'Dusk Wyrm', req: 50, hp: 760, dmg: 40, xp: 440, gold: [115, 165], tier: 6, lootChance: 0.42, potionChance: 0.26, future: true, blurb: 'The deepwood’s oldest terror. Slated for a future area.' }
   ];
   const FOE_BY_ID = {};
   FOES.forEach((f) => { FOE_BY_ID[f.id] = f; });

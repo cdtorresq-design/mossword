@@ -33,6 +33,10 @@
     return { style: 'swords', foe: 'slime', skills, hp: 0, enemyHp: 0, kills: 0, deaths: 0 };
   }
 
+  function freshNavigation() {
+    return { level: 1, xp: 0, x: 0, y: 0, visited: { '0,0': 1 } };
+  }
+
   function starterInventory() {
     let n = 1;
     const gear = [];
@@ -74,6 +78,7 @@
       gold: 0,
       skills,
       combat: freshCombat(),
+      navigation: freshNavigation(),
       inventory: starterInventory(),
       action: null,
       net: freshNet(),
@@ -232,6 +237,30 @@
         const foeHp = FOE_BY_ID[fresh.combat.foe].hp;
         const rawEnemy = Number(c.enemyHp);
         fresh.combat.enemyHp = Number.isFinite(rawEnemy) && rawEnemy > 0 && rawEnemy <= foeHp ? Math.round(rawEnemy) : foeHp;
+      }
+
+      // Navigation skill + position on the Deepwood map
+      {
+        const nav = fresh.navigation;
+        const src = (data.navigation && typeof data.navigation === 'object') ? data.navigation : null;
+        const R = (M.NAV && M.NAV.radius) || 7;
+        const clampCoord = (v) => Math.max(-R, Math.min(R, Math.round(Number(v) || 0)));
+        nav.x = clampCoord(src && src.x);
+        nav.y = clampCoord(src && src.y);
+        nav.level = clamp(Math.floor(Number(src && src.level) || 1), 1, M.MAX_LEVEL);
+        nav.xp = Math.max(0, Math.floor(Number(src && src.xp) || 0));
+        if (nav.level >= M.MAX_LEVEL) nav.xp = 0;
+        else if (nav.xp >= M.xpToNext(nav.level)) nav.xp = M.xpToNext(nav.level) - 1;
+        if (src && src.visited && typeof src.visited === 'object') {
+          Object.keys(src.visited).slice(0, 900).forEach((k) => {
+            const m = /^(-?\d+),(-?\d+)$/.exec(String(k));
+            if (!m) return;
+            const x = clampCoord(m[1]);
+            const y = clampCoord(m[2]);
+            nav.visited[`${x},${y}`] = 1;
+          });
+        }
+        nav.visited[`${nav.x},${nav.y}`] = 1;
       }
 
       // Leaderboard identity (Google account id once signed in, else a local id)

@@ -6,6 +6,9 @@
   const M = window.Mossword;
   const P = {
     slime: { base: '#6fae62', base2: '#4e8a52', light: '#b7e386', shade: '#1d3a2a', glow: '#a8e07f', eye: '#f5ffe8', pupil: '#10241a' },
+    slimeling: { base: '#8fce62', base2: '#65a848', light: '#d2f5a2', shade: '#2a4a20', glow: '#d8ff9e', eye: '#fbfff0', pupil: '#1a2a12' },
+    amberslime: { base: '#d9a44d', base2: '#a87a34', light: '#ffd98a', shade: '#5c3d14', glow: '#ffcf6e', eye: '#fff6d8', pupil: '#3a2608' },
+    zombieslime: { base: '#7a9a62', base2: '#54704a', light: '#b5cc96', shade: '#22301e', glow: '#b8d88a', eye: '#e8f4d0', pupil: '#142012', drool: '#c2d88a', stitch: '#31452a' },
     boar: { base: '#8a674a', base2: '#644838', light: '#c9a078', shade: '#3b2b26', glow: '#e8c472', eye: '#ffd76e', tusk: '#f7ecd0' },
     wolf: { base: '#64757c', base2: '#45545d', light: '#aebec2', shade: '#2a353b', glow: '#9fd8e8', eye: '#ffe38a', tusk: '#f7f2df' },
     troll: { base: '#4f7f57', base2: '#345c42', light: '#8fc27f', shade: '#1d3a2d', glow: '#b7e386', eye: '#ffcf5a', tusk: '#f3e6c4', moss: '#7fb86a', wood: '#6b4a32' },
@@ -29,6 +32,41 @@
       <path d="M74 178c22 8 50 8 72 0" fill="none" stroke="${p.base2}" stroke-width="5" stroke-linecap="round" opacity=".65"/>
       <circle cx="60" cy="86" r="7" fill="${p.light}" opacity=".4"/><circle cx="150" cy="96" r="5" fill="${p.light}" opacity=".35"/>
       <circle cx="170" cy="136" r="2.4" fill="${p.glow}"/><circle cx="48" cy="140" r="2" fill="${p.glow}" opacity=".8"/>`;
+  }
+
+  function slimeling(p) {
+    return `${WRAP_TOP(p)}
+      <path d="M56 178c-6-20-2-42 14-58 13-13 30-22 44-22 15 0 29 9 39 23 12 16 16 38 9 58-4 12-24 16-53 16s-47-6-53-17Z" fill="${p.base}"/>
+      <path d="M56 178c-6-20-2-42 14-58 7-7 16-13 24-17-11 13-17 30-15 49 1 16 8 29 20 38-16 0-38-3-43-12Z" fill="${p.base2}" opacity=".8"/>
+      <path d="M78 132c6-13 17-22 32-26-9 7-15 16-18 27-1 6-16 3-14-1Z" fill="${p.light}" opacity=".55"/>
+      <path d="M96 88c7-6 16-9 24-9-3 4-7 7-11 10 7 0 14 1 20 4-10 3-23 1-33-5Z" fill="${p.base2}"/>
+      <ellipse cx="118" cy="64" rx="9" ry="4.5" fill="${p.base2}" opacity=".85" transform="rotate(20 118 64)"/>
+      <ellipse cx="92" cy="140" rx="10" ry="12" fill="${p.eye}"/><ellipse cx="126" cy="140" rx="10" ry="12" fill="${p.eye}"/>
+      <circle cx="94" cy="143" r="4.6" fill="${p.pupil}"/><circle cx="128" cy="143" r="4.6" fill="${p.pupil}"/>
+      <circle cx="95.6" cy="139.6" r="1.8" fill="#ffffff"/><circle cx="129.6" cy="139.6" r="1.8" fill="#ffffff"/>
+      <path d="M98 158c7 6 17 6 24 0" fill="none" stroke="${p.shade}" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M74 176c18 6 42 6 60 0" fill="none" stroke="${p.base2}" stroke-width="4.4" stroke-linecap="round" opacity=".6"/>
+      <circle cx="64" cy="98" r="5" fill="${p.light}" opacity=".45"/><circle cx="146" cy="104" r="3.6" fill="${p.light}" opacity=".4"/>
+      <circle cx="162" cy="140" r="2.2" fill="${p.glow}"/><circle cx="52" cy="146" r="1.9" fill="${p.glow}" opacity=".8"/>
+      <circle cx="112" cy="46" r="4" fill="${p.glow}" opacity=".9"/><circle cx="112" cy="52" r="2" fill="${p.glow}" opacity=".6"/>`;
+  }
+
+  function zombieslime(p) {
+    return `${WRAP_TOP(p)}
+      <path d="M30 178c-9-30-1-62 21-84 19-19 44-30 64-28 22 2 44 14 57 36 14 22 18 52 7 76-7 15-36 20-77 18-41-2-66-6-72-18Z" fill="${p.base}"/>
+      <path d="M30 178c-9-30-1-62 21-84 11-11 24-19 37-23-17 17-26 42-25 67 1 20 10 36 24 48-24 1-51-5-57-8Z" fill="${p.base2}" opacity=".85"/>
+      <path d="M64 128c7-19 24-31 45-36-13 9-21 21-26 36-2 8-21 5-19 0Z" fill="${p.light}" opacity=".5"/>
+      <path d="M86 60c10-8 23-11 35-11-4 6-11 10-17 14 11 0 21 2 29 7-15 4-33 1-47-10Z" fill="${p.base2}"/>
+      <path d="M150 62c8 0 15 3 20 8-7-1-13 0-19 3 6 2 10 5 14 9-9 1-19-2-25-9-3-4-2-9 10-11Z" fill="${p.light}" opacity=".4"/>
+      <ellipse cx="84" cy="134" rx="13" ry="16" fill="${p.eye}"/><circle cx="86" cy="140" r="6" fill="${p.pupil}"/>
+      <path d="M124 128c6-4 14-3 17 3 2 5-1 12-8 13-7 1-13-3-13-9 0-3 1-5 4-7Z" fill="${p.eye}"/>
+      <circle cx="127" cy="138" r="5.4" fill="${p.pupil}"/>
+      <path d="M96 162c12 6 26 5 36-2" fill="none" stroke="${p.stitch}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M104 158l-2 9M116 161l-1 9M126 159l1 8" stroke="${p.stitch}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M40 168c6 8 4 16-2 22M58 176c5 6 4 13-1 18M152 170c5 7 3 15-2 20" stroke="${p.drool}" stroke-width="6" stroke-linecap="round" fill="none" opacity=".85"/>
+      <path d="M74 182c24 8 52 8 74 0" fill="none" stroke="${p.base2}" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+      <circle cx="58" cy="92" r="6" fill="${p.light}" opacity=".4"/><circle cx="160" cy="98" r="4.6" fill="${p.light}" opacity=".35"/>
+      <circle cx="172" cy="140" r="2.4" fill="${p.glow}"/><circle cx="46" cy="146" r="2" fill="${p.glow}" opacity=".75"/>`;
   }
 
   function boar(p) {
@@ -134,7 +172,7 @@
       <circle cx="56" cy="98" r="2.6" fill="${p.glow}" opacity=".7"/><circle cx="170" cy="120" r="2.2" fill="${p.glow}" opacity=".6"/><circle cx="40" cy="128" r="1.8" fill="${p.glow}" opacity=".45"/>`;
   }
 
-  const DRAW = { slime, boar, wolf, troll, knight, wyrm };
+  const DRAW = { slime, slimeling, amberslime: slime, zombieslime, boar, wolf, troll, knight, wyrm };
   M.foeArt = function (foeId) {
     const fn = DRAW[foeId] || slime;
     return `<svg viewBox="0 0 220 220" aria-hidden="true">${fn(P[foeId] || P.slime)}</svg>`;

@@ -15,6 +15,8 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
 - **Every 5 levels** unlocks a new tier for gathering skills, and the running task switches to the new tier automatically.
+- **The world is a map now.** The **Navigation** tab opens a 15×15 tiled map of the Deepwood with **Deepwood Town at (0, 0)** — press any tile and your guild walks there tile by tile. Fresh ground pays the most Navigation XP (+25 plus 10 per tile of distance from town; every step counts a little).
+- **Location matters.** **Mining** only works on the **Old Quarry** (east of the Slime Camp), **Hunting and Combat** only in the **Slime Camp** (just east of town, ten tiles), and **Timber and Herbs** anywhere in the **forest**. Butcher, Cooking and Smithing are processing trades — they work anywhere. Trade pages show where you are and what belongs there; when you're in the wrong spot the start button becomes a **"Walk to…"** shortcut into the map.
 - Open the **satchel** (bag icon) to sell gathered goods for gold. Every trade page also keeps a small **satchel box** as its first panel (top-left) listing each tier's loot with live counts.
 - **Tools are real gear.** Each trade needs the right tool equipped in a hand slot — Mining a **pickaxe**, Timber an **axe**, Herbs a **herb sack**, Hunting a **bow or spear**, Butcher a **butcher knife**, Cooking a **cooking knife**, Smithing a **hammer**. Pickaxes, axes, longbows and spears are **two-handed** and fill both hand slots. Every player gets a base tool of each kind; nothing is ever auto-equipped — open the **Inventory** tab (next to Mining in the top bar), click the tool in **Storage & Inventory**, and it goes into your hands. The worksite shows an **"In your hand"** cell under the action button; without the right tool the start button stays locked.
 - The **Inventory** page: an **Equipment** box on top (Right hand and Left hand first, then armour, rings, trinkets and the potion belt — click anything worn to take it off), a **Storage & Inventory** toggle below it revealing a grid of squares — hover any square to see what it is (and sell it); click gear or a tool to equip. Potions are brewed from the bar above the grid.
@@ -48,6 +50,7 @@ The trades feed each other. Processing skills consume their source's goods — *
 Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an exchange happens on the same tier-scaled timer (3s at the first quarry, +0.5s per tier) until you stop or switch tasks.
 
 - **Your weapon sets your style.** Equip a **Sword** → Swords, a **Dagger** → Daggers, a **Staff** → Staves. Empty both hands → **Unarmed**. Guild tools (pickaxe, axe, sack, bow, spear, knives, hammer) are tagged as non-weapons and **can't train combat** — empty your hands or equip a weapon first.
+- **Combat happens where the beasts live.** For now that is the **Slime Camp**: **Moss Slime** (rank 1), **Slimeling** (5), **Amber Slime** (10) and the **Zombie Slime** (15). Each creature squeals in its own way when struck — wet squishes for the slimes, a low groan for the zombie. The **Thicket Boar, Gloomfang Wolf, Bog Troll, Grave Knight and Dusk Wyrm** wait in future areas.
 - **Four styles, each leveling on its own:**
   - **Unarmed** — fists and grit, always available with empty hands.
   - **Swords** — balanced damage and crits.
@@ -164,7 +167,8 @@ https://cdtorresq-design.github.io/mossword/
 - `data.js` — shared rules, base skill definitions (Mining, Woodcutting, Foraging), save key, icons and art helpers.
 - `content-skills.js` — complete definitions for the seven gathering trades, their tiers and the conversion chain (`inputs`).
 - `content-items.js` — gear tiers, potions, combat styles and quarry.
-- `content-state.js` — v2 save state, v1 migration and sanitising, idle timing config, gear/combat stat helpers.
+- `content-state.js` — v2 save state, v1 migration and sanitising (incl. Navigation position), idle timing config, gear/combat stat helpers.
+- `content-map.js` — the Navigation skill: the tiled Deepwood map (town at 0,0, Slime Camp, Old Quarry), terrain rules that gate gathering and combat by location, and walking/discovery XP.
 - `content-icons.js`, `content-nodes.js`, `content-scenes.js`, `content-foes.js` — extra SVG icons, nodes, backdrops and foes.
 - `content-loot.js` — per-tier loot icons and names (Iron Ore, Oak Log, Rabbit Haunch, Trail Skewer, Iron Bar…); used by the trade satchel box, the worksite header, the input requirement and the satchel window.
 - `game-core.js` — idle tick engine, XP, loot, potions, offline progress, persistence, audio and toasts.

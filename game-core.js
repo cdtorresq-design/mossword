@@ -103,6 +103,34 @@
       return audioCtx;
     } catch (err) { return null; }
   }
+  function noiseBurst(dur, opts) {
+    const ctx = audio();
+    if (!ctx) return;
+    const o = opts || {};
+    try {
+      const t = ctx.currentTime + (o.delay || 0);
+      const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(o.freq || 900, t);
+      if (o.freqSlide) bp.frequency.exponentialRampToValueAtTime(Math.max(60, o.freqSlide), t + dur);
+      bp.Q.value = o.q || 2.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(o.gain || 0.05, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + dur + 0.03);
+    } catch (err) { /* audio is optional */ }
+  }
   function tone(freq, dur, opts) {
     const ctx = audio();
     if (!ctx) return;
@@ -136,6 +164,25 @@
       case 'select': tone(560, 0.06, { type: 'sine', gain: 0.03, slide: 660 }); break;
       case 'potion': tone(660, 0.1, { type: 'sine', gain: 0.035, slide: 880 }); tone(990, 0.16, { type: 'sine', gain: 0.03, delay: 0.08 }); break;
       case 'error': tone(190, 0.15, { type: 'sawtooth', gain: 0.025, slide: 125 }); break;
+      /* Per-foe hit sounds — each creature squeals in its own way. */
+      case 'foe-slime':
+        noiseBurst(0.14, { freq: 780, freqSlide: 260, gain: 0.055, q: 1.8 });
+        tone(300, 0.12, { type: 'sine', gain: 0.045, slide: 130 });
+        break;
+      case 'foe-slimeling':
+        noiseBurst(0.1, { freq: 1500, freqSlide: 620, gain: 0.045, q: 2.6 });
+        tone(540, 0.09, { type: 'sine', gain: 0.04, slide: 260 });
+        break;
+      case 'foe-amberslime':
+        noiseBurst(0.2, { freq: 520, freqSlide: 160, gain: 0.06, q: 1.4 });
+        tone(190, 0.2, { type: 'sine', gain: 0.05, slide: 88 });
+        tone(96, 0.26, { type: 'sine', gain: 0.04, slide: 60, delay: 0.06 });
+        break;
+      case 'foe-zombieslime':
+        tone(138, 0.34, { type: 'sawtooth', gain: 0.04, slide: 62 });
+        noiseBurst(0.22, { freq: 420, freqSlide: 140, gain: 0.05, q: 1.5, delay: 0.05 });
+        tone(72, 0.3, { type: 'sine', gain: 0.035, slide: 48, delay: 0.09 });
+        break;
       default: break;
     }
   }
@@ -165,7 +212,36 @@
   function totalLevel() {
     const gather = SKILL_ORDER.reduce((sum, id) => sum + state.skills[id].level, 0);
     const combat = STYLE_ORDER.reduce((sum, id) => sum + ((state.combat.skills[id] && state.combat.skills[id].level) || 1), 0);
-    return gather + combat;
+    const nav = (state.navigation && state.navigation.level) || 1;
+    return gather + combat + nav;
+  }
+  /* One step of the Navigation walk. Returns what happened so the UI
+     can move the token and show a discovery toast. */
+  function navStepTo(x, y) {
+    const nav = state.navigation;
+    if (!nav) return { moved: false };
+    const R = (M.NAV && M.NAV.radius) || 7;
+    x = Math.round(Number(x));
+    y = Math.round(Number(y));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { moved: false };
+    if (Math.abs(x - nav.x) + Math.abs(y - nav.y) !== 1) return { moved: false };
+    if (Math.abs(x) > R || Math.abs(y) > R) return { moved: false };
+    nav.x = x;
+    nav.y = y;
+    const key = `${x},${y}`;
+    const discovered = !nav.visited[key];
+    if (discovered) nav.visited[key] = 1;
+    const gain = discovered ? M.navDiscoveryXp(x, y) : M.NAV_STEP_XP;
+    let leveled = 0;
+    nav.xp += gain;
+    while (nav.level < MAX_LEVEL && nav.xp >= M.xpToNext(nav.level)) {
+      nav.xp -= M.xpToNext(nav.level);
+      nav.level += 1;
+      leveled += 1;
+    }
+    if (nav.level >= MAX_LEVEL) nav.xp = 0;
+    saveSoon();
+    return { moved: true, discovered, xpGain: gain, leveled, terrain: M.terrainAt(x, y) };
   }
   function ensureNodeHp(skillId, tier) {
     const key = nodeKey(skillId, tier.id);
@@ -667,7 +743,8 @@
     $, $$, clamp, rand, randInt, pick, esc, later, clearFxTimers, formatDuration,
     saveNow, saveSoon, sfx, showToast,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
-    equippedTool, equippedCombatStyle, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
+    xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
+    equippedTool, equippedCombatStyle, navStepTo, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
     addXp, addCombatXp, performGatherTick, performCombatTick,
     beginAction, stopAction, processDue, applyOffline,
     ACTION_GERUND, ALL_FOUND, MAX_OFFLINE_TICKS
