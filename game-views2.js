@@ -440,6 +440,15 @@
     const xpText = nav.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(nav.xp)} / ${fmt(need)} XP`;
     const step = 100 / (2 * R + 1);
 
+    const tileMark = (t, x, y) => {
+      if (t === 'town') return '<span class="tile-mark" aria-hidden="true">' + icon('pack') + '</span>';
+      if (t === 'camp') return '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>';
+      if (t === 'quarry') return '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>';
+      if (t === 'forest' && M.forestHasTrees(x, y)) return '<span class="tile-mark tile-tree" aria-hidden="true">' + icon('leaf') + '</span>';
+      if (t === 'sea') return '<span class="tile-mark tile-wave" aria-hidden="true">≈</span>';
+      return '';
+    };
+
     const tiles = [];
     for (let y = -R; y <= R; y++) {
       for (let x = -R; x <= R; x++) {
@@ -447,20 +456,48 @@
         const adj = Math.abs(x - nav.x) + Math.abs(y - nav.y) === 1;
         const here = x === nav.x && y === nav.y;
         const visited = !!nav.visited[`${x},${y}`];
-        const label = `${M.TERRAIN_LABEL[t]} (${x}, ${y})${here ? ' — you are here' : adj ? ' — one step away' : visited ? ' — explored' : ' — unexplored'}`;
-        tiles.push(`<button class="nav-tile t-${t} ${adj ? 'is-step' : ''} ${visited ? 'is-seen' : 'is-fog'}" type="button" data-action="nav-goto" data-x="${x}" data-y="${y}" aria-label="${label}${here ? '' : '. Press to walk there.'}" ${here ? 'aria-current="location"' : ''}>
-          ${t === 'town' ? '<span class="tile-mark" aria-hidden="true">' + icon('pack') + '</span>' : t === 'camp' ? '<span class="tile-mark" aria-hidden="true">' + icon('skull') + '</span>' : t === 'quarry' ? '<span class="tile-mark" aria-hidden="true">' + icon('pickaxe') + '</span>' : ''}
+        const isSea = t === 'sea';
+        const label = `${M.TERRAIN_LABEL[t]} (${x}, ${y})${here ? ' — you are here' : adj ? ' — one step away' : visited ? ' — charted' : isSea ? ' — open sea' : ' — uncharted'}`;
+        tiles.push(`<button class="nav-tile t-${t} ${adj ? 'is-step' : ''} ${visited || isSea ? 'is-seen' : 'is-fog'}" type="button" data-action="nav-goto" data-x="${x}" data-y="${y}" aria-label="${label}${here ? '' : isSea ? '. A boat will be needed to sail there.' : '. Press to walk there.'}" ${here ? 'aria-current="location"' : ''}>
+          ${visited || isSea ? tileMark(t, x, y) : '<span class="tile-q" aria-hidden="true">?</span>'}
         </button>`);
       }
     }
 
+    // The island sits behind the tiles: sand ring where the coast is,
+    // green heart where the town and woods are, water all around.
+    const island = `<svg class="nav-island" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="seaGrad" cx="50%" cy="50%" r="72%">
+          <stop offset="55%" stop-color="#0e2f47"/>
+          <stop offset="100%" stop-color="#081d2e"/>
+        </radialGradient>
+        <radialGradient id="grassGrad" cx="50%" cy="42%" r="65%">
+          <stop offset="0%" stop-color="#4a7a4c"/>
+          <stop offset="78%" stop-color="#38613c"/>
+          <stop offset="100%" stop-color="#2f5434"/>
+        </radialGradient>
+      </defs>
+      <rect width="100" height="100" fill="url(#seaGrad)"/>
+      ${Array.from({ length: 26 }, (_, i) => {
+        const wx = 4 + ((i * 37) % 92);
+        const wy = 3 + ((i * 53) % 94);
+        return `<path d="M${wx} ${wy} q2 -1.6 4 0 q2 1.6 4 0" fill="none" stroke="#7fb3c9" stroke-width=".55" opacity=".4"/>`;
+      }).join('')}
+      <rect x="7.2" y="7.2" width="85.6" height="85.6" rx="17" fill="#e0c98f"/>
+      <rect x="8.6" y="8.6" width="82.8" height="82.8" rx="15.5" fill="#efe0ae"/>
+      <rect x="10.4" y="10.4" width="79.2" height="79.2" rx="13.5" fill="url(#grassGrad)"/>
+    </svg>`;
+
     const areas = [
       { name: 'Deepwood Town', at: '0, 0', icon: 'pack', what: 'Timber and herbs in the yards; rest and trade.' },
-      { name: 'Slime Camp', at: '3–6, −1–2', icon: 'skull', what: 'Hunting and combat — four slimy residents.' },
-      { name: 'Old Quarry', at: '6–7, 1–2', icon: 'pickaxe', what: 'All ores are mined here, Iron to Crystalum.' }
+      { name: 'Slime Camp', at: '3–4, −2–2', icon: 'skull', what: 'Hunting and combat — four slimy residents.' },
+      { name: 'Old Quarry', at: '5–6, 0–1', icon: 'pickaxe', what: 'All ores are mined here, Iron to Crystalum.' },
+      { name: 'The Sea', at: 'the outer ring', icon: 'compass', what: 'Charted from the shore, sailed with a boat — one day.' }
     ].map((a) => `<div class="nav-area"><span class="nav-area-icon" aria-hidden="true">${icon(a.icon)}</span><div><strong>${a.name} <em>${a.at}</em></strong><span>${a.what}</span></div></div>`).join('');
 
     const canHere = Object.keys(SKILLS).filter((id) => M.gatherAllowed(id, terrain));
+    const exploring = !nav.visited[`${nav.x},${nav.y}`] && M.canStand(terrain);
 
     return `<div class="view-nav">
       ${App.views.taskBannerHtml()}
@@ -468,12 +505,12 @@
         <button class="crumb" type="button" data-view="camp">${icon('arrowLeft')} Camp</button>
         <div class="skill-title">
           <span class="skill-title-icon nav-title-icon" aria-hidden="true">${icon('compass')}</span>
-          <div><h1>Navigation</h1><p>A tiled map of the Deepwood. Walk from tile to tile — new ground teaches Navigation, and your location decides what you can gather and hunt.</p></div>
+          <div><h1>Sailing</h1><p>A tiled island of the Deepwood. Walking costs a second per tile, charting fresh ground takes three — and one day a boat will carry you to new islands.</p></div>
         </div>
         <div class="skill-level-card">
           <div class="level-orb"><span>Level</span><strong>${nav.level}</strong></div>
           <div class="skill-level-info">
-            <div class="xp-label"><span>Navigation experience</span><strong>${xpText}</strong></div>
+            <div class="xp-label"><span>Sailing experience</span><strong>${xpText}</strong></div>
             <div class="progress"><span style="width:${pct.toFixed(1)}%"></span></div>
           </div>
         </div>
@@ -485,18 +522,29 @@
             <h3 id="map-title">The Deepwood</h3>
             <span class="nav-loc-chip">${icon('pin')}<strong id="nav-loc">${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})</strong></span>
           </div>
-          <div class="nav-map" id="nav-map" role="grid" aria-label="Deepwood map, ${2 * R + 1} by ${2 * R + 1} tiles">
-            ${tiles.join('')}
-            <span class="nav-token" id="nav-token" style="left:${((nav.x + R) + 0.5) * step}%;top:${((nav.y + R) + 0.5) * step}%" aria-hidden="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e8f7cf" stroke="#163a29" stroke-width="2"/><circle cx="12" cy="9.6" r="3.1" fill="#163a29"/><path d="M5.6 19a6.6 6.6 0 0 1 12.8 0" fill="#163a29"/></svg>
-            </span>
+          <div class="nav-map-wrap">
+            ${island}
+            <div class="nav-map" id="nav-map" role="grid" aria-label="Deepwood island map, ${2 * R + 1} by ${2 * R + 1} tiles">
+              ${tiles.join('')}
+              <span class="nav-token" id="nav-token" style="left:${((nav.x + R) + 0.5) * step}%;top:${((nav.y + R) + 0.5) * step}%" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e8f7cf" stroke="#163a29" stroke-width="2"/><circle cx="12" cy="9.6" r="3.1" fill="#163a29"/><path d="M5.6 19a6.6 6.6 0 0 1 12.8 0" fill="#163a29"/></svg>
+              </span>
+            </div>
+          </div>
+          <div class="nav-explore" id="nav-explore" ${exploring ? '' : 'hidden'}>
+            <span class="nav-explore-icon" aria-hidden="true">${icon('compass')}</span>
+            <div class="nav-explore-body">
+              <div class="nav-explore-label" id="nav-explore-label">${exploring ? `Charting ${M.TERRAIN_LABEL[terrain]} (${nav.x}, ${nav.y})… 0%` : 'Charted ground'}</div>
+              <div class="progress is-thin"><span id="nav-explore-fill" style="width:0%"></span></div>
+            </div>
+            <small class="nav-explore-cost">${(M.NAV.stepSeconds || 1)}s per tile · charting ${(M.NAV.exploreSeconds || 3)}s</small>
           </div>
           <div class="map-legend">
             <span class="legend-chip t-town">${icon('pack')} Town (0, 0)</span>
             <span class="legend-chip t-camp">${icon('skull')} Slime Camp</span>
             <span class="legend-chip t-quarry">${icon('pickaxe')} Old Quarry</span>
             <span class="legend-chip t-forest">${icon('leaf')} Forest</span>
-            <span class="legend-hint">Press any tile — your guild walks tile by tile.</span>
+            <span class="legend-chip t-sea">≈ Sea — needs a boat</span>
           </div>
         </section>
 
@@ -506,10 +554,10 @@
             <h3 id="nav-here-title">${M.TERRAIN_LABEL[terrain]} <em>(${nav.x}, ${nav.y})</em></h3>
             <p class="info-desc">${M.TERRAIN_BLURB[terrain]}</p>
             <div class="nav-can">${canHere.length ? canHere.map((id) => `<span class="nav-can-chip">${icon(SKILLS[id].icon)}${SKILLS[id].name}</span>`).join('') : '<span class="nav-can-chip">Rest here</span>'}</div>
-            <p class="next-unlock-note">First visit to any tile is worth the most — fresh ground pays +25 XP plus 10 per tile of distance from town.</p>
+            <p class="next-unlock-note">Charting fresh ground pays the most — +25 Sailing XP plus 10 per tile of distance from town. Walking is 1 second per tile; charting takes 3.</p>
           </section>
           <section class="panel info-card" aria-labelledby="nav-areas-title">
-            <div class="info-card-head">${icon('compass')}Places of the Deepwood</div>
+            <div class="info-card-head">${icon('compass')}Places of the island</div>
             <h3 id="nav-areas-title">Known landmarks</h3>
             ${areas}
           </section>

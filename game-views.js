@@ -173,7 +173,7 @@
             <div class="hero-stat"><strong>${fmt(C.totalLevel())}<small>/ ${fmt(maxTotal)}</small></strong><span>Total level</span></div>
             <div class="hero-stat"><strong>${fmt(state.gold)}<small>gold</small></strong><span>Guild purse</span></div>
             <div class="hero-stat"><strong>${C.bestUnlocked('mining', ms.level).name}</strong><span>Finest ore</span></div>
-            <div class="hero-stat"><strong>${nav.level}<small>lvl</small></strong><span>Navigation</span></div>
+            <div class="hero-stat"><strong>${nav.level}<small>lvl</small></strong><span>Sailing</span></div>
             <div class="hero-stat"><strong class="hero-stat-task">${act ? esc(C.actionTitle(act)) : 'Resting'}</strong><span>Current task</span></div>
           </div>
         </div>

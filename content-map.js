@@ -1,14 +1,17 @@
 /* ============================================================
-   MOSSWORD — Navigation skill: the tiled Deepwood map
+   MOSSWORD — Sailing skill: the tiled Deepwood island
    ------------------------------------------------------------
    A cartesian world: (0,0) is the starting zone at the heart of
-   Deepwood Town. Slime Camp lies just east of town, the Old
-   Quarry east of the camp, and the rest of the map is forest.
+   Deepwood Town, on the island's green centre. The island is
+   ringed by sandy coast and then the sea — sea tiles are visible
+   but you can't stand on them until a boat exists (future).
    Where you stand decides what you can do:
      Town / forest → timber & herbs · Slime Camp → hunting & combat
      Old Quarry → mining · Butcher/Cooking/Smithing work anywhere.
-   Navigation XP comes from exploring: new tiles are worth more
-   the farther they are from town, every step counts a little.
+   Sailing XP: walking costs 1 second per tile; standing on an
+   unexplored tile explores it in 3 seconds — fresh ground pays
+   more the farther it is from town.
+   Extending the world later = charting more islands.
    ============================================================ */
 (function () {
   'use strict';
@@ -18,28 +21,38 @@
   const NAV = {
     radius: 7, // tiles from -7..7 on both axes → a 15×15 map
     start: { x: 0, y: 0 },
-    // Slime Camp — ten tiles just east of town.
-    camp: [
-      { x: 3, y: 0 }, { x: 4, y: 0 }, { x: 5, y: 0 }, { x: 6, y: 0 },
-      { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 },
-      { x: 4, y: -1 }, { x: 5, y: -1 },
-      { x: 4, y: 2 }
-    ],
-    // Old Quarry — a 2×2 dig site east of the camp.
-    quarry: [
-      { x: 6, y: 1 }, { x: 7, y: 1 }, { x: 6, y: 2 }, { x: 7, y: 2 }
-    ]
+    stepSeconds: 1,      // movement cost: one second per tile
+    exploreSeconds: 3,   // exploring an unexplored tile takes 3s
+    boatEnabled: false   // future: equip a boat to stand on sea tiles
   };
+
+  // Slime Camp — ten tiles just east of town.
+  const campTiles = [
+    { x: 3, y: -2 }, { x: 4, y: -2 },
+    { x: 3, y: -1 }, { x: 4, y: -1 },
+    { x: 3, y: 0 }, { x: 4, y: 0 },
+    { x: 3, y: 1 }, { x: 4, y: 1 },
+    { x: 3, y: 2 }, { x: 4, y: 2 }
+  ];
+  // Old Quarry — a 2×2 dig site east of the camp.
+  const quarryTiles = [
+    { x: 5, y: 0 }, { x: 6, y: 0 },
+    { x: 5, y: 1 }, { x: 6, y: 1 }
+  ];
 
   const keyOf = (x, y) => `${x},${y}`;
   const campSet = {};
-  NAV.camp.forEach((t) => { campSet[keyOf(t.x, t.y)] = 1; });
+  campTiles.forEach((t) => { campSet[keyOf(t.x, t.y)] = 1; });
   const quarrySet = {};
-  NAV.quarry.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
+  quarryTiles.forEach((t) => { quarrySet[keyOf(t.x, t.y)] = 1; });
 
   function terrainAt(x, y) {
     x = Math.round(Number(x) || 0);
     y = Math.round(Number(y) || 0);
+    const R = NAV.radius;
+    if (Math.abs(x) > R || Math.abs(y) > R) return 'sea';
+    if (Math.abs(x) === R || Math.abs(y) === R) return 'sea';   // the open sea around the island
+    if (Math.abs(x) === R - 1 || Math.abs(y) === R - 1) return 'coast'; // sandy shore ring
     if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return 'town';
     if (campSet[keyOf(x, y)]) return 'camp';
     if (quarrySet[keyOf(x, y)]) return 'quarry';
@@ -50,26 +63,30 @@
     town: 'Deepwood Town',
     camp: 'Slime Camp',
     quarry: 'Old Quarry',
-    forest: 'Deepwood Forest'
+    forest: 'Deepwood Forest',
+    coast: 'Sandy Shore',
+    sea: 'Open Sea'
   };
 
   const TERRAIN_BLURB = {
     town: 'Timber yard, herb sheds and warm beds. No beasts dare walk here.',
     camp: 'A blobby, sloppy clearing. Slimes ooze between the tents — bring a weapon.',
     quarry: 'Iron, silver and every ore in the Deepwood sleeps under this rubble.',
-    forest: 'Old oaks and mossy glades. Chop timber and pick herbs anywhere here.'
+    forest: 'Old oaks and mossy glades. Chop timber and pick herbs anywhere here.',
+    coast: 'Warm sand and drifting foam. Nothing to gather here yet.',
+    sea: 'Open water. You can see it, but you need a boat to stand on it.'
   };
 
   /* What each trade needs under your feet. Butcher / Cooking / Smithing
-     are processing trades — they work anywhere. */
+     are processing trades — they work anywhere on the island. */
   const GATHER_TERRAIN = {
     mining: ['quarry'],
     woodcutting: ['forest'],
     foraging: ['forest'],
     hunting: ['camp'],
-    butcher: ['town', 'camp', 'quarry', 'forest'],
-    cooking: ['town', 'camp', 'quarry', 'forest'],
-    smithing: ['town', 'camp', 'quarry', 'forest']
+    butcher: ['town', 'camp', 'quarry', 'forest', 'coast'],
+    cooking: ['town', 'camp', 'quarry', 'forest', 'coast'],
+    smithing: ['town', 'camp', 'quarry', 'forest', 'coast']
   };
 
   function gatherAllowed(skillId, terrain) {
@@ -81,26 +98,42 @@
     return terrain === 'camp';
   }
 
+  /* Sea tiles can't be stood on until a boat exists. */
+  function canStand(terrain) {
+    return terrain !== 'sea' || NAV.boatEnabled;
+  }
+
   /* Where to stand for a trade, in words. */
   const GATHER_PLACE = {
     mining: 'the Old Quarry, east of the Slime Camp',
-    woodcutting: 'any forest tile of the Deepwood',
-    foraging: 'any forest tile of the Deepwood',
+    woodcutting: 'a forest tile of the Deepwood',
+    foraging: 'a forest tile of the Deepwood',
     hunting: 'the Slime Camp, east of town',
-    butcher: 'anywhere',
-    cooking: 'anywhere',
-    smithing: 'anywhere'
+    butcher: 'anywhere on the island',
+    cooking: 'anywhere on the island',
+    smithing: 'anywhere on the island'
+  };
+
+  const GATHER_PLACE_SHORT = {
+    mining: 'the Quarry',
+    woodcutting: 'the Forest',
+    foraging: 'the Forest',
+    hunting: 'the Slime Camp'
   };
 
   function manhattan(ax, ay, bx, by) {
     return Math.abs(ax - bx) + Math.abs(ay - by);
   }
 
-  /* Exploring pays: new tiles are worth more the farther they are. */
+  /* Exploring pays: fresh tiles are worth more the farther they are. */
   function discoveryXp(x, y) {
     return 25 + 10 * manhattan(x, y, 0, 0);
   }
-  const STEP_XP = 2;
+
+  /* Some forest tiles carry trees (deterministic, so the map is stable). */
+  function forestHasTrees(x, y) {
+    return ((x * 7 + y * 13) % 3 + 3) % 3 === 0;
+  }
 
   M.NAV = NAV;
   M.terrainAt = terrainAt;
@@ -108,10 +141,12 @@
   M.TERRAIN_BLURB = TERRAIN_BLURB;
   M.GATHER_TERRAIN = GATHER_TERRAIN;
   M.GATHER_PLACE = GATHER_PLACE;
+  M.GATHER_PLACE_SHORT = GATHER_PLACE_SHORT;
   M.gatherAllowed = gatherAllowed;
   M.combatAllowed = combatAllowed;
+  M.canStand = canStand;
   M.navDiscoveryXp = discoveryXp;
-  M.NAV_STEP_XP = STEP_XP;
+  M.forestHasTrees = forestHasTrees;
   M.navManhattan = manhattan;
   M.navKeyOf = keyOf;
 })();

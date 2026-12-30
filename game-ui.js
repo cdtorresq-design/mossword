@@ -36,7 +36,7 @@
     if (route === 'combat') return 'Combat — Mossword';
     if (route === 'inventory') return 'Inventory — Mossword';
     if (route === 'leaderboard') return 'Leaderboard — Mossword';
-    if (route === 'navigation') return 'Navigation — Mossword';
+    if (route === 'navigation') return 'Sailing — Mossword';
     return `${SKILLS[route].name} — Mossword`;
   }
 
@@ -60,6 +60,8 @@
     hideTip();
     syncChrome();
     updateClocks();
+    if (route === 'navigation') { updateNavHud(); startNavExplore(); }
+    else stopNavExplore();
   }
 
   function renderPreservingScroll() {
@@ -856,6 +858,15 @@
      ------------------------------------------------------------ */
 
   let navWalkTimer = null;
+  let navExploreTimer = null;
+  let navExploreTick = null;
+
+  function stopNavExplore() {
+    if (navExploreTimer) { clearTimeout(navExploreTimer); navExploreTimer = null; }
+    if (navExploreTick) { clearInterval(navExploreTick); navExploreTick = null; }
+    const box = document.getElementById('nav-explore');
+    if (box) box.hidden = true;
+  }
 
   function moveTokenDom() {
     const nav = C.state.navigation;
@@ -889,6 +900,41 @@
     }
   }
 
+  /* Standing on an unexplored tile charts it after 3 seconds. */
+  function startNavExplore() {
+    stopNavExplore();
+    const nav = C.state.navigation;
+    if (!nav) return;
+    if (nav.visited[`${nav.x},${nav.y}`]) return;
+    const secs = (M.NAV && M.NAV.exploreSeconds) || 3;
+    const box = document.getElementById('nav-explore');
+    if (box) box.hidden = false;
+    const started = Date.now();
+    navExploreTick = setInterval(() => {
+      const fill = document.getElementById('nav-explore-fill');
+      const label = document.getElementById('nav-explore-label');
+      const p = Math.min(100, ((Date.now() - started) / (secs * 1000)) * 100);
+      if (fill) fill.style.width = `${p.toFixed(1)}%`;
+      if (label) label.textContent = `Charting ${M.TERRAIN_LABEL[M.terrainAt(nav.x, nav.y)]} (${nav.x}, ${nav.y})… ${Math.round(p)}%`;
+    }, 100);
+    navExploreTimer = setTimeout(() => {
+      navExploreTimer = null;
+      if (navExploreTick) { clearInterval(navExploreTick); navExploreTick = null; }
+      const res = C.exploreCurrentTile();
+      if (box) box.hidden = true;
+      if (res.explored) {
+        if (res.leveled) {
+          sfx('level');
+          showToast('sparkle', 'Sailing level up', `Your Sailing is now level ${C.state.navigation.level}.`);
+        } else {
+          sfx('select');
+          showToast('compass', 'Charted!', `${M.TERRAIN_LABEL[res.terrain]} (${res.x}, ${res.y}) — +${res.xpGain} Sailing XP.`);
+        }
+        if (C.route === 'navigation') renderPreservingScroll();
+      }
+    }, secs * 1000);
+  }
+
   function navWalkTo(tx, ty) {
     const nav = C.state.navigation;
     if (!nav) return;
@@ -903,22 +949,29 @@
     while (sx !== tx) { sx += Math.sign(tx - sx); path.push([sx, sy]); }
     let cy = sy;
     while (cy !== ty) { cy += Math.sign(ty - cy); path.push([sx, cy]); }
-    if (!path.length) return;
+    if (!path.length) { startNavExplore(); return; }
+    stopNavExplore();
     let i = 0;
     const stepOnce = () => {
-      if (i >= path.length) { navWalkTimer = null; renderPreservingScroll(); return; }
+      if (i >= path.length) {
+        navWalkTimer = null;
+        updateNavHud();
+        startNavExplore();
+        return;
+      }
       const [x, y] = path[i++];
       const res = C.navStepTo(x, y);
       if (res.moved) {
         updateNavHud();
-        if (res.leveled) {
-          sfx('level');
-          showToast('sparkle', 'Navigation level up', `Your Navigation is now level ${C.state.navigation.level}.`);
-        } else if (res.discovered) {
-          sfx('select');
-          showToast('compass', 'New place discovered', `${M.TERRAIN_LABEL[res.terrain]} (${x}, ${y}) — +${res.xpGain} Navigation XP.`);
+        if (res.blocked === 'sea') {
+          navWalkTimer = null;
+          sfx('error');
+          showToast('compass', 'Open sea', 'Your guild stops at the shore — you will need a boat to sail further (coming soon).');
+          startNavExplore();
+          return;
         }
-        navWalkTimer = setTimeout(stepOnce, 150);
+        sfx('step');
+        navWalkTimer = setTimeout(stepOnce, Math.max(200, ((M.NAV && M.NAV.stepSeconds) || 1) * 1000));
       } else {
         navWalkTimer = null;
       }
@@ -1340,7 +1393,7 @@
     switch (action) {
       case 'toggle-gather': toggleGather(actionBtn.dataset.skill || C.route, actionBtn.dataset.tier); break;
       case 'toggle-combat': toggleCombat(); break;
-      case 'nav-goto': navWalkTo(actionBtn.dataset.x, actionBtn.dataset.y); break;
+      case 'nav-goto': stopNavExplore(); navWalkTo(actionBtn.dataset.x, actionBtn.dataset.y); break;
       case 'stop-task': stopTask(); break;
       case 'select-tier': selectTier(actionBtn.dataset.tier); break;
       case 'upgrade-tool': upgradeTool(); break;

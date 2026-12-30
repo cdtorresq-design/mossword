@@ -164,6 +164,7 @@
       case 'select': tone(560, 0.06, { type: 'sine', gain: 0.03, slide: 660 }); break;
       case 'potion': tone(660, 0.1, { type: 'sine', gain: 0.035, slide: 880 }); tone(990, 0.16, { type: 'sine', gain: 0.03, delay: 0.08 }); break;
       case 'error': tone(190, 0.15, { type: 'sawtooth', gain: 0.025, slide: 125 }); break;
+      case 'step': tone(210 + rand(-26, 26), 0.045, { type: 'sine', gain: 0.016, slide: 150 }); break;
       /* Per-foe hit sounds — each creature squeals in its own way. */
       case 'foe-slime':
         noiseBurst(0.14, { freq: 780, freqSlide: 260, gain: 0.055, q: 1.8 });
@@ -215,8 +216,8 @@
     const nav = (state.navigation && state.navigation.level) || 1;
     return gather + combat + nav;
   }
-  /* One step of the Navigation walk. Returns what happened so the UI
-     can move the token and show a discovery toast. */
+  /* One step of the Sailing walk. Walking costs nothing but time —
+     the XP comes from exploring the tile you stop on. */
   function navStepTo(x, y) {
     const nav = state.navigation;
     if (!nav) return { moved: false };
@@ -226,12 +227,21 @@
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { moved: false };
     if (Math.abs(x - nav.x) + Math.abs(y - nav.y) !== 1) return { moved: false };
     if (Math.abs(x) > R || Math.abs(y) > R) return { moved: false };
+    const terrain = M.terrainAt(x, y);
+    if (!M.canStand(terrain)) return { moved: false, blocked: 'sea' };
     nav.x = x;
     nav.y = y;
-    const key = `${x},${y}`;
-    const discovered = !nav.visited[key];
-    if (discovered) nav.visited[key] = 1;
-    const gain = discovered ? M.navDiscoveryXp(x, y) : M.NAV_STEP_XP;
+    saveSoon();
+    return { moved: true, terrain, explored: !!nav.visited[`${x},${y}`] };
+  }
+  /* Standing 3 seconds on an unexplored tile charts it. */
+  function exploreCurrentTile() {
+    const nav = state.navigation;
+    if (!nav) return { explored: false };
+    const key = `${nav.x},${nav.y}`;
+    if (nav.visited[key]) return { explored: false };
+    nav.visited[key] = 1;
+    const gain = M.navDiscoveryXp(nav.x, nav.y);
     let leveled = 0;
     nav.xp += gain;
     while (nav.level < MAX_LEVEL && nav.xp >= M.xpToNext(nav.level)) {
@@ -240,8 +250,8 @@
       leveled += 1;
     }
     if (nav.level >= MAX_LEVEL) nav.xp = 0;
-    saveSoon();
-    return { moved: true, discovered, xpGain: gain, leveled, terrain: M.terrainAt(x, y) };
+    saveNow();
+    return { explored: true, xpGain: gain, leveled, terrain: M.terrainAt(nav.x, nav.y), x: nav.x, y: nav.y };
   }
   function ensureNodeHp(skillId, tier) {
     const key = nodeKey(skillId, tier.id);
@@ -744,7 +754,7 @@
     saveNow, saveSoon, sfx, showToast,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
-    equippedTool, equippedCombatStyle, navStepTo, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
+    equippedTool, equippedCombatStyle, navStepTo, exploreCurrentTile, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
     addXp, addCombatXp, performGatherTick, performCombatTick,
     beginAction, stopAction, processDue, applyOffline,
     ACTION_GERUND, ALL_FOUND, MAX_OFFLINE_TICKS
