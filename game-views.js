@@ -448,7 +448,7 @@
             <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" aria-pressed="${!!active}">
               ${active ? icon('stop') : icon(def.icon)} <span>${btnLabel}</span>
             </button>
-            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${Math.round((3000 + tierIndex * 500) / 100) / 10}s at this tier.` : `Press start and the ${verbLower} runs by itself — 3s at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${Math.round((3000 + index * 500) / 100) / 10}s at this tier.` : `Press start and the ${verbLower} runs by itself — 3s at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
           </div>
         </section>
 
