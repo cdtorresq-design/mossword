@@ -179,8 +179,12 @@ function loadSave_(params) {
    logout   {email, token}           → clears the session
    submit   {id, token, name, ...}   → verified upsert (session or Google token) */
 function doPost(e) {
-  var sh = sheet_();
+  // Serialize all writes: two overlapping submits (two tabs, unload+tick)
+  // both used to miss the not-yet-appended row and create duplicates.
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
   try {
+    var sh = sheet_();
     var body = JSON.parse(e.postData.contents);
     var action = body && body.action;
     if (action === 'register') return doRegister_(sh, body);
@@ -190,6 +194,8 @@ function doPost(e) {
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    try { lock.releaseLock(); } catch (e2) { /* noop */ }
   }
 }
 
@@ -312,6 +318,33 @@ function writeScore_(sh, found, body, googleEmail) {
   });
   if (rowAt > 0) sh.getRange(rowAt, 1, 1, COLUMNS.length).setValues([record]);
   else sh.appendRow(record);
+}
+
+/* Maintenance: keep ONE row per player id — the one with the newest
+   `updated`. Run once from the editor (Run ▸ dedupeRows) to clean up
+   duplicate rows created before the write lock existed. Safe to re-run. */
+function dedupeRows() {
+  var sh = sheet_();
+  var values = sh.getDataRange().getValues();
+  var header = values.shift();
+  var idCol = header.indexOf('id');
+  var updCol = header.indexOf('updated');
+  var best = {};
+  var rowsToDelete = [];
+  values.forEach(function (row, i) {
+    var key = String(row[idCol]).toLowerCase();
+    var upd = row[updCol] instanceof Date ? row[updCol].getTime() : (Date.parse(row[updCol]) || 0);
+    if (!best[key]) { best[key] = { upd: upd, rowIndex: i + 2 }; return; }
+    if (upd > best[key].upd) {
+      rowsToDelete.push(best[key].rowIndex);
+      best[key] = { upd: upd, rowIndex: i + 2 };
+    } else {
+      rowsToDelete.push(i + 2);
+    }
+  });
+  rowsToDelete.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+  Logger.log('dedupeRows: deleted ' + rowsToDelete.length + ' duplicate rows; kept ' + Object.keys(best).length + ' players.');
+  return { deleted: rowsToDelete.length, kept: Object.keys(best).length };
 }
 
 /* Google OAuth token check (for the "Sign in with Google" option). */

@@ -52,6 +52,7 @@
   const NET = {
     endpointUrl: ENDPOINT,
     lastSubmit: 0,
+    submitInFlight: false,
     lastSig: null,
     lastSynced: 0,
     lastError: null,
@@ -394,6 +395,7 @@
     const st = C.state;
     if (!st.net || st.net.sync === false) return false;
     if (!signedIn()) return false; // uploads require a verified Google identity
+    if (NET.submitInFlight) return false; // one upload at a time per tab
     const now = Date.now();
     if (!force && now - NET.lastSubmit < SUBMIT_MIN_MS) return false;
     if (!force && NET.lastSig !== null && signature(digest()) === NET.lastSig && now - NET.lastSubmit < HEARTBEAT_MS) return false;
@@ -407,6 +409,7 @@
 
     NET.lastSubmit = now;
     NET.syncing = true;
+    NET.submitInFlight = true;
     try {
       await fetch(url, {
         method: 'POST',
@@ -425,6 +428,7 @@
       return false;
     } finally {
       NET.syncing = false;
+      NET.submitInFlight = false;
     }
   }
 
