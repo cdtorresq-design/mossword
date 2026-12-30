@@ -265,6 +265,9 @@
   M.IDLE = IDLE;
   M.SKILL_ORDER = SKILL_ORDER;
   M.rollInterval = rollInterval;
+  // Plain helpers for labels: "3s", "3.5s", "4s" ... for a tier index.
+  M.intervalMs = (tierIndex) => rollInterval('gather', tierIndex);
+  M.intervalLabel = (tierIndex) => `${rollInterval('gather', tierIndex) / 1000}s`;
   M.freshState = freshState;
   M.loadState = loadState;
   M.starterInventory = starterInventory;

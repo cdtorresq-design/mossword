@@ -189,6 +189,12 @@
       const qty = s.resources[tierId] || 0;
       $$(`[data-owned="${tierId}"]`).forEach((el) => { el.textContent = fmt(qty); });
     });
+    const satchelTotal = $('[data-satchel-total]');
+    if (satchelTotal) {
+      let sum = 0;
+      Object.keys(s.resources).forEach((tierId) => { sum += s.resources[tierId] || 0; });
+      satchelTotal.textContent = fmt(sum);
+    }
     // Processing skills also show their source-satchel counts live.
     $$('[data-input-own]').forEach((el) => {
       const parts = el.dataset.inputOwn.split(':');

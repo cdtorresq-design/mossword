@@ -9,12 +9,12 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 ## How to play
 
 - **Sign in first.** The camp gate asks for a Google login before the game starts. Local progress still lives in your browser; signing in additionally keeps the cloud copy and your leaderboard row.
-- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a fixed timer that scales with the tier — **3 seconds at the first tier, plus half a second for every tier after**. A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
+- **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a fixed timer that scales with the tier — **3 seconds at the first tier, plus half a second for every tier after** (the interval is shown on the tier list and in the worksite header; the progress bar runs without a seconds readout). A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
 - **Every 5 levels** unlocks a new tier for gathering skills, and the running task switches to the new tier automatically.
-- Open the **satchel** (bag icon) to sell gathered goods for gold, or the **pack** (backpack icon, or `#/inventory`) to manage equipment and potions.
+- Open the **satchel** (bag icon) to sell gathered goods for gold, or the **pack** (backpack icon, or `#/inventory`) to manage equipment and potions. Every trade page also keeps a small **satchel box** as its first panel (top-left) listing each tier's loot with live counts.
 - Spend gold at the **Guild Smithy** inside any gathering skill view to temper your tool. Each temper level adds **+20% action XP** and **+1 bonus good per broken node** (max level 5).
 - The **?** button explains the controls and has a two-step **Reset progress** option. Press `Esc` to close any window. The mute toggle is in the top bar.
 
@@ -155,6 +155,7 @@ https://cdtorresq-design.github.io/mossword/
 - `content-items.js` — gear tiers, potions, combat styles and quarry.
 - `content-state.js` — v2 save state, v1 migration and sanitising, idle timing config, gear/combat stat helpers.
 - `content-icons.js`, `content-nodes.js`, `content-scenes.js`, `content-foes.js` — extra SVG icons, nodes, backdrops and foes.
+- `content-loot.js` — per-tier loot icons and names (Iron Ore, Oak Log, Rabbit Haunch, Trail Skewer, Iron Bar…); used by the trade satchel box, the worksite header, the input requirement and the satchel window.
 - `game-core.js` — idle tick engine, XP, loot, potions, offline progress, persistence, audio and toasts.
 - `game-views.js`, `game-views2.js` — view rendering for camp, skills, combat, pack, modals and reports.
 - `game-net.js` — global leaderboard: Google sign-in (OAuth token client), verified score digest uploads, board fetching and the leaderboard view. Set `ENDPOINT` and `OAUTH_CLIENT_ID` here.

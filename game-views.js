@@ -256,11 +256,11 @@
     const cards = def.tiers.map((t, i) => {
       const unlocked = s.level >= t.req;
       const selected = s.selected === t.id;
-      const qty = s.resources[t.id] || 0;
+      const secs = M.intervalLabel(i);
       const cls = ['tier-card', selected ? 'is-selected' : '', !unlocked ? 'is-locked' : ''].join(' ');
       const sub = unlocked
-        ? `${selected ? 'Yours: ' : ''}<span data-owned="${t.id}">${fmt(qty)}</span>${selected ? '' : ' owned'} · ${t.value}g`
-        : `Unlocks at level ${t.req} · ${t.value}g each`;
+        ? `One action every ${secs}`
+        : `Unlocks at level ${t.req} · ${secs} per action`;
       const stateHtml = selected
         ? `<span class="tier-state">${icon('check')}Active</span>`
         : !unlocked ? `<span class="tier-state">${icon('lock')}Lv. ${t.req}</span>` : '';
@@ -275,12 +275,34 @@
     }).join('');
     const first = def.tiers[0];
     const second = def.tiers[1];
-    const tip = `${first.name} is your first ${def.collectionOne}. ${second.name} unlocks at level ${second.req} — and every fifth level brings another ${def.collectionOne} after that.`;
+    const tip = `One action every ${M.intervalLabel(0)} at ${first.name}, half a second more per tier. ${second.name} unlocks at level ${second.req}, and every fifth level brings another ${def.collectionOne} after that.`;
     return `<aside class="panel tier-panel" aria-label="${def.collection}">
       <div class="tier-panel-head"><h2>${def.collection}</h2><span>${unlockedCount} / ${def.tiers.length} found</span></div>
       <div class="tier-list">${cards}</div>
       <div class="tier-tip">${icon('info')}<span>${tip}</span></div>
     </aside>`;
+  }
+
+  /* The satchel box — first panel in the top-left column of a trade. */
+  function satchelPanelHtml(def, s) {
+    const items = def.tiers.map((t, i) => {
+      const unlocked = s.level >= t.req;
+      const qty = s.resources[t.id] || 0;
+      return `<li class="satchel-item ${unlocked ? (qty > 0 ? 'has-goods' : '') : 'is-locked'}">
+        <span class="satchel-item-icon" aria-hidden="true">${M.lootIcon(def.id, i)}</span>
+        <span class="satchel-item-name">${M.lootName(def.id, i)}${unlocked ? '' : ` <em>· Lv ${t.req}</em>`}</span>
+        <span class="satchel-item-qty" ${unlocked ? `data-owned="${t.id}"` : ''}>${unlocked ? fmt(qty) : '—'}</span>
+      </li>`;
+    }).join('');
+    const total = def.tiers.reduce((a, t) => a + (s.resources[t.id] || 0), 0);
+    return `<section class="panel satchel-panel" aria-labelledby="satchel-panel-title">
+      <div class="satchel-panel-head">
+        <span class="satchel-panel-title" id="satchel-panel-title">${icon('bag')}${def.collection} satchel</span>
+        <span class="satchel-panel-total"><strong data-satchel-total>${fmt(total)}</strong> carried</span>
+      </div>
+      <ul class="satchel-items">${items}</ul>
+      <p class="satchel-panel-foot">${icon('coin')} Sell goods from the satchel window in the top bar.</p>
+    </section>`;
   }
 
   function infoColHtml(def, s, tier, tierIndex) {
@@ -325,7 +347,7 @@
       const src = SKILLS[inp.skillId];
       const srcTier = src.tiers[tierIndex];
       const have = (state.skills[inp.skillId].resources[srcTier.id]) || 0;
-      return `<div class="input-req-row ${(have || 0) < inp.ratio ? 'is-short' : ''}" data-input-row="${inp.skillId}:${srcTier.id}" data-input-need="${inp.ratio}"><span class="input-req-icon" aria-hidden="true">${icon(src.icon)}</span><span>Uses <strong>${inp.ratio} × ${srcTier.name}</strong> per action · in satchel: <strong data-input-own="${inp.skillId}:${srcTier.id}">${fmt(have)}</strong></span></div>`;
+      return `<div class="input-req-row ${(have || 0) < inp.ratio ? 'is-short' : ''}" data-input-row="${inp.skillId}:${srcTier.id}" data-input-need="${inp.ratio}"><span class="input-req-icon" aria-hidden="true">${M.lootIcon(inp.skillId, tierIndex)}</span><span>Uses <strong>${inp.ratio} × ${M.lootName(inp.skillId, tierIndex)}</strong> per action · in satchel: <strong data-input-own="${inp.skillId}:${srcTier.id}">${fmt(have)}</strong></span></div>`;
     }).join('')}<small>Run short and the task waits for you — it resumes on its own once you gather more.</small></div>` : '';
 
     return `<aside class="info-col">
@@ -401,17 +423,24 @@
       </div>
 
       <div class="skill-layout" data-skill="${skillId}" style="--accent:${def.accent}">
-        ${tierListHtml(def, s)}
+        <div class="skill-left-col">
+          ${satchelPanelHtml(def, s)}
+          ${tierListHtml(def, s)}
+        </div>
 
         <section class="panel stage-panel ${active ? 'is-idle-active' : ''}" aria-label="${def.name} worksite">
           <div class="stage-head">
             <div class="stage-head-left">
               <span class="stage-pin">${icon('pin')}${def.sceneLabel}</span>
-              <span class="stage-title"><span>${tier.name}</span> ${idxLabel} / 06</span>
+              <span class="stage-title"><span class="stage-loot" aria-hidden="true">${M.lootIcon(skillId, index)}</span><span class="stage-title-name">${tier.name}</span> <span class="stage-title-idx">${idxLabel} / 06</span></span>
             </div>
-            ${active
-              ? `<span class="stage-chip is-live">${icon('clock')} Idle · <span data-clock="text">…</span></span>`
-              : `<span class="stage-chip">Idle · auto-repeats</span>`}
+            <div class="stage-head-right">
+              <span class="stage-chip ${active ? 'is-live' : ''}"><b class="chip-int">${M.intervalLabel(index)}</b> <small>per action</small></span>
+              <span class="loot-box" title="What one completed action adds to your satchel">
+                <span class="loot-box-icon" aria-hidden="true">${M.lootIcon(skillId, index)}</span>
+                <span class="loot-box-text"><small>Loot</small><strong>${M.lootName(skillId, index)}</strong></span>
+              </span>
+            </div>
           </div>
           <div class="stage-scene scene-${def.sceneId}">
             ${M.sceneArt(def.sceneId)}
@@ -427,7 +456,7 @@
                 </div>
               </div>
               <div class="idle-orb-wrap">
-                <button class="node-btn ${active ? 'is-working' : ''}" id="node-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" style="--node-glow:${palette.glow}" aria-label="${active ? `Stop ${gerund} ${tier.name}` : `Start ${gerund} ${tier.name}. Runs automatically every 3 to 10 seconds.`}" aria-pressed="${!!active}">
+                <button class="node-btn ${active ? 'is-working' : ''}" id="node-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" style="--node-glow:${palette.glow}" aria-label="${active ? `Stop ${gerund} ${tier.name}` : `Start ${gerund} ${tier.name}. One action every ${M.intervalLabel(index)} at this tier.`}" aria-pressed="${!!active}">
                   <span class="node-shadow" aria-hidden="true"></span>
                   ${M.nodeArt(skillId, tier, index)}
                 </button>
@@ -438,17 +467,13 @@
             <div class="scene-vignette" aria-hidden="true"></div>
           </div>
           <div class="stage-controls">
-            ${active ? `<div class="tick-panel is-live">
-              <div class="tick-row">
-                <span class="tick-label">${icon('hourglass')} Next ${gerund} action</span>
-                <strong data-clock="text">…</strong>
-              </div>
+            ${active ? `<div class="tick-panel is-live" role="progressbar" aria-label="Next ${gerund} action">
               <div class="progress is-thin"><span data-clock="bar" style="width:0%"></span></div>
             </div>` : ''}
             <button class="btn ${active ? 'btn-ghost btn-stop' : 'btn-primary'} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-gather" data-skill="${skillId}" data-tier="${tier.id}" aria-pressed="${!!active}">
               ${active ? icon('stop') : icon(def.icon)} <span>${btnLabel}</span>
             </button>
-            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${Math.round((3000 + index * 500) / 100) / 10}s at this tier.` : `Press start and the ${verbLower} runs by itself — 3s at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
+            <p class="stage-hint">${active ? `Running by itself — one ${gerund} action every ${M.intervalLabel(index)} at this tier.` : `Press start and the ${verbLower} runs by itself — one action every ${M.intervalLabel(0)} at the first tier, half a second more for every tier after.`} It keeps going while you visit other tabs, with up to 8 hours of offline progress.${hintSwitch}</p>
           </div>
         </section>
 
@@ -489,8 +514,8 @@
     const value = inv.reduce((a, g) => a + g.value, 0);
     const groups = inv.filter((g) => g.rows.length > 0).map((g) => {
       const rows = g.rows.map((r) => `<div class="satchel-row">
-        <span class="satchel-icon" aria-hidden="true">${M.nodeArt(g.skill.id, r.tier, r.index)}</span>
-        <div class="satchel-row-info"><strong>${r.tier.name}</strong><span>${fmt(r.qty)} × ${r.value} gold · ${g.skill.name}</span></div>
+        <span class="satchel-icon" aria-hidden="true">${M.lootIcon(g.skill.id, r.index)}</span>
+        <div class="satchel-row-info"><strong>${M.lootName(g.skill.id, r.index)}</strong><span>${fmt(r.qty)} × ${r.value} gold · ${g.skill.name}</span></div>
         <span class="satchel-row-qty">×${fmt(r.qty)}</span>
         <button class="btn btn-ghost btn-sm" type="button" data-sell-item="${g.skill.id}:${r.tier.id}" aria-label="Sell all ${r.tier.name} for ${fmt(r.qty * r.value)} gold">Sell +${fmt(r.qty * r.value)}g</button>
       </div>`).join('');
