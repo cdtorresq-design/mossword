@@ -617,10 +617,14 @@
       const equippedSlot = GEAR_SLOTS.find((s) => inv.equipped[s] === owned.uid);
       const isTool = item.slot === 'tool';
       const rows = [`<strong style="color:${rarity.color}">${item.name}</strong>`];
-      rows.push(`<span class="tip-sub">${isTool ? 'Tool' : `${SLOT_LABEL[item.slot] || item.slot}`} · Tier ${item.tier} · ${rarity.name}</span>`);
+      const kindLine = item.weapon
+        ? `Weapon · Sets your style to ${STYLES[item.weapon].name} · Tier ${item.tier} · ${rarity.name}`
+        : `Tool · ${item.twoHanded ? 'Two-handed' : 'One-handed'} · Tier ${item.tier} · ${rarity.name}`;
+      rows.push(`<span class="tip-sub">${kindLine}</span>`);
       rows.push(`<span class="tip-desc">${item.desc || GEAR_SLOT_BLURB[item.slot] || ''}</span>`);
       if (!isTool) rows.push(`<span class="tip-stats">${V.statParts(item.stats).join(' · ')}</span>`);
-      rows.push(`<span class="tip-hint">${equippedSlot ? 'Click the slot to unequip' : `Click to equip${isTool ? ' into a hand slot' : ''}`}</span>`);
+      if (isTool && !item.weapon) rows.push(`<span class="tip-warn">Guild tool — can't train combat</span>`);
+      rows.push(`<span class="tip-hint">${equippedSlot ? 'Click the slot to unequip' : `Click to equip${item.twoHanded ? ' — fills both hands' : ''}`}</span>`);
       if (!isTool && !equippedSlot) rows.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="sell-gear" data-uid="${owned.uid}" aria-label="Sell ${item.name}">Sell · +${fmt(item.value)}g</button>`);
       return rows.join('');
     }
@@ -865,20 +869,29 @@
   function toggleCombat() {
     const state = C.state;
     const c = state.combat;
-    const stats = M.combatStats(state);
     const foe = FOE_BY_ID[c.foe] || FOES[0];
-    const styleId = STYLES[c.style] ? c.style : 'swords';
+    const hands = C.equippedCombatStyle();
     const act = state.action;
+    const styleId = (act && act.type === 'combat' && act.style) ? act.style : (hands.blocked ? c.style : hands.style);
     if (act && act.type === 'combat' && act.style === styleId && act.foeId === foe.id) {
       C.stopAction();
       sfx('select');
       renderPreservingScroll();
       return;
     }
+    // Guild tools can't fight — only weapons (or empty hands → Unarmed) may train.
+    if (hands.blocked) {
+      sfx('error');
+      showToast('hand', 'Tools can\'t fight', `${hands.item.name} is a guild tool, not a weapon. Empty your hands to train Unarmed, or equip a sword, dagger or staff.`);
+      return;
+    }
+    c.style = hands.style;
+    if (!STYLES[c.style]) c.style = 'unarmed';
+    const stats = M.combatStats(state);
     if (!Number.isFinite(c.hp) || c.hp <= 0) c.hp = stats.maxHp;
     c.hp = clamp(Math.round(c.hp), 1, stats.maxHp);
     if (!Number.isFinite(c.enemyHp) || c.enemyHp <= 0 || c.enemyHp > foe.hp) c.enemyHp = foe.hp;
-    C.beginAction({ type: 'combat', style: styleId, foeId: foe.id });
+    C.beginAction({ type: 'combat', style: c.style, foeId: foe.id });
     sfx('select');
     renderPreservingScroll();
   }
@@ -964,16 +977,25 @@
     if (!owned) return;
     const item = ITEMS[owned.baseId];
     if (!item) return;
-    // Tools fit either hand slot; gear swaps into its matching slot.
-    const slots = item.slot === 'tool'
-      ? ['handR', 'handL']
-      : GEAR_SLOTS.filter((id) => SLOT_TYPE[id] === item.slot);
-    if (!slots.length) return;
-    const already = slots.find((id) => inv.equipped[id] === uid);
-    if (already) { unequipGear(already); return; }
-    const target = slots.find((id) => !inv.equipped[id]) || slots[0];
+    // Two-handed items occupy both hand slots at once; one-handed items
+    // take the first free hand (replacing right first when both are full).
+    if (item.twoHanded) {
+      inv.equipped.handR = owned.uid;
+      inv.equipped.handL = owned.uid;
+    } else {
+      const rUid = inv.equipped.handR;
+      const lUid = inv.equipped.handL;
+      [rUid, lUid].forEach((uid2) => {
+        if (uid2 && uid2 !== owned.uid) {
+          const g2 = inv.gear.find((x) => x.uid === uid2);
+          const it2 = g2 && ITEMS[g2.baseId];
+          if (it2 && it2.twoHanded) { inv.equipped.handR = null; inv.equipped.handL = null; }
+        }
+      });
+      const target = !inv.equipped.handR ? 'handR' : (!inv.equipped.handL ? 'handL' : 'handR');
+      inv.equipped[target] = owned.uid;
+    }
     const oldMax = M.combatStats(state).maxHp;
-    inv.equipped[target] = uid;
     reconcileCombatHp(oldMax);
     saveNow();
     sfx('upgrade');
@@ -985,7 +1007,16 @@
     if (!GEAR_SLOTS.includes(slotId)) return;
     if (!state.inventory.equipped[slotId]) return;
     const oldMax = M.combatStats(state).maxHp;
-    state.inventory.equipped[slotId] = null;
+    // Two-handed items are held in both hands — taking one off clears both.
+    const uid = state.inventory.equipped[slotId];
+    const owned = state.inventory.gear.find((g) => g.uid === uid);
+    const item = owned && ITEMS[owned.baseId];
+    if (item && item.twoHanded && (slotId === 'handR' || slotId === 'handL')) {
+      state.inventory.equipped.handR = null;
+      state.inventory.equipped.handL = null;
+    } else {
+      state.inventory.equipped[slotId] = null;
+    }
     reconcileCombatHp(oldMax);
     saveNow();
     sfx('select');

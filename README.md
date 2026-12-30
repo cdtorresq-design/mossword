@@ -10,13 +10,13 @@ Sign in with Google and your progress is bound to your account: a verified **clo
 
 - **Sign in first.** The camp gate asks for a Google login before the game starts. Local progress still lives in your browser; signing in additionally keeps the cloud copy and your leaderboard row.
 - **It is an idle game.** Start a task once and it runs by itself. Every action resolves on a fixed timer that scales with the tier — **3 seconds at the first tier, plus half a second for every tier after** (the interval is shown on the tier list and in the worksite header; the progress bar runs without a seconds readout). A task keeps running while you visit other tabs, and a banner at the top of every screen shows the current task, its countdown, and pulses every time an action completes.
-- **Progression is steep.** Every level needs **five times the original XP** (300 XP at level 1, +175 more per level) and the level cap is **100** for all gathering and combat skills.
+- **Progression is steep.** Reaching **level 100** takes exactly **20,000,000 XP per skill** — each level needs a little more than the last (~2,041 XP for level 2, growing to ~402,000 for the final step into level 100).
 - The **green pickaxe in the top bar** opens the Mining interface. **Iron is always the first ore** and is selected by default.
 - Each tick damages the node and awards XP plus goods. A **critical strike** deals 2 damage, gives extra goods and boosts XP.
 - Emptying a node's integrity bar **breaks** it for bonus goods and a burst of XP; the node then respawns.
 - **Every 5 levels** unlocks a new tier for gathering skills, and the running task switches to the new tier automatically.
 - Open the **satchel** (bag icon) to sell gathered goods for gold. Every trade page also keeps a small **satchel box** as its first panel (top-left) listing each tier's loot with live counts.
-- **Tools are real gear now.** Each trade needs the right tool equipped in a hand slot — Mining a **pickaxe**, Timber an **axe**, Herbs a **herb sack**, Hunting a **bow or spear**, Butcher a **butcher knife**, Cooking a **cooking knife**, Smithing a **hammer**. Every player gets a base tool of each kind; nothing is ever auto-equipped — open the **Inventory** tab (next to Mining in the top bar), click the tool in **Storage & Inventory**, and it goes into a free hand slot. The worksite shows an **"In your hand"** cell under the action button; without the right tool the start button stays locked.
+- **Tools are real gear.** Each trade needs the right tool equipped in a hand slot — Mining a **pickaxe**, Timber an **axe**, Herbs a **herb sack**, Hunting a **bow or spear**, Butcher a **butcher knife**, Cooking a **cooking knife**, Smithing a **hammer**. Pickaxes, axes, longbows and spears are **two-handed** and fill both hand slots. Every player gets a base tool of each kind; nothing is ever auto-equipped — open the **Inventory** tab (next to Mining in the top bar), click the tool in **Storage & Inventory**, and it goes into your hands. The worksite shows an **"In your hand"** cell under the action button; without the right tool the start button stays locked.
 - The **Inventory** page: an **Equipment** box on top (Right hand and Left hand first, then armour, rings, trinkets and the potion belt — click anything worn to take it off), a **Storage & Inventory** toggle below it revealing a grid of squares — hover any square to see what it is (and sell it); click gear or a tool to equip. Potions are brewed from the bar above the grid.
 - Spend gold at the **Guild Smithy** inside any gathering skill view to temper your tool. Each temper level adds **+20% action XP** and **+1 bonus good per broken node** (max level 5).
 - The **?** button explains the controls and has a two-step **Reset progress** option. Press `Esc` to close any window. The mute toggle is in the top bar.
@@ -47,10 +47,13 @@ The trades feed each other. Processing skills consume their source's goods — *
 
 Open the **Combat** tab to fight in the Mossring Arena. Combat is also idle: an exchange happens on the same tier-scaled timer (3s at the first quarry, +0.5s per tier) until you stop or switch tasks.
 
-- **Three styles, each leveling on its own:**
+- **Your weapon sets your style.** Equip a **Sword** → Swords, a **Dagger** → Daggers, a **Staff** → Staves. Empty both hands → **Unarmed**. Guild tools (pickaxe, axe, sack, bow, spear, knives, hammer) are tagged as non-weapons and **can't train combat** — empty your hands or equip a weapon first.
+- **Four styles, each leveling on its own:**
+  - **Unarmed** — fists and grit, always available with empty hands.
   - **Swords** — balanced damage and crits.
   - **Daggers** — lower base damage, far higher crit chance and crit damage.
   - **Staves** — heavy hits that siphon 15% of damage back as health.
+- Every player starts with a base sword, dagger and staff alongside the base tools.
 - **Combat rank** is your highest style level. New **quarry** unlocks by rank:
 
 | Rank | Quarry | HP | Damage |
@@ -177,5 +180,5 @@ https://cdtorresq-design.github.io/mossword/
 - Leaderboard timing lives in `game-net.js`: `SUBMIT_MIN_MS` (throttle between uploads), `HEARTBEAT_MS` (idle re-upload), `BOARD_TTL` (board cache) and `BOARD_MAX` (rows shown). Identity binding and the login gate (`REQUIRE_LOGIN`) live there too — uploads only ever use the signed-in Google account.
 - The conversion chain lives in `content-skills.js`: each processing skill's `inputs` array sets `{ skillId, ratio }` (currently 3 → 1 everywhere); source tiers pair by tier slot.
 - Gathering tiers, XP, node HP and values live in `content-skills.js`; gear stats, potions, combat styles and quarry live in `content-items.js`.
-- Shared numbers live at the top of `data.js`: `xpToNext(level)` (5×-steepened curve: `300 + (level - 1) * 175`), `MAX_LEVEL` (100), `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
+- Shared numbers live at the top of `data.js`: `xpToNext(level)` (precomputed table totalling exactly 20,000,000 XP from level 1 to 100), `MAX_LEVEL` (100), `TOOL_COSTS`, `TOOL_XP_BONUS`, `CRIT_CHANCE`.
 - Every unlock level is the `req` value on its tier entry.

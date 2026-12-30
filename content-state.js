@@ -46,8 +46,8 @@
       belt: add('belt'), boots: add('boots'), ring1: add('ring'), ring2: add('ring'), trinket1: add('trinket')
     };
     add('ring'); // spare ring waiting in the pack
-    // Base tools of every kind — unequipped: the player equips them by hand in the Inventory.
-    M.BASE_TOOL_IDS.forEach((id) => { gear.push({ uid: `g${n++}`, baseId: id }); });
+    // Base hand items of every kind (tools + weapons) — unequipped: the player equips them by hand in the Inventory.
+    M.BASE_HAND_IDS.forEach((id) => { gear.push({ uid: `g${n++}`, baseId: id }); });
     return {
       gear,
       potions: { minor: 3 },
@@ -192,15 +192,16 @@
             const owned = val && inv.gear.find((g) => g.uid === val);
             const item = owned && ITEMS[owned.baseId];
             const wantsType = M.SLOT_TYPE[slotId];
-            const fits = item && ((wantsType === 'handR' || wantsType === 'handL')
-              ? item.slot === 'tool' // tools fit either hand slot
-              : item.slot === wantsType);
-            inv.equipped[slotId] = (owned && !used.has(owned.uid) && fits) ? owned.uid : null;
+            const isHand = wantsType === 'handR' || wantsType === 'handL';
+            const fits = item && (isHand ? item.slot === 'tool' : item.slot === wantsType);
+            // Two-handed items legitimately occupy both hand slots with the same uid.
+            const twoHandDup = isHand && item && item.twoHanded && (inv.equipped.handR === owned.uid || inv.equipped.handL === owned.uid);
+            inv.equipped[slotId] = (owned && fits && (!used.has(owned.uid) || twoHandDup)) ? owned.uid : null;
             if (inv.equipped[slotId]) used.add(owned.uid);
           }
         });
-        // Every guild member carries a base tool of each kind (tools can't be sold).
-        M.BASE_TOOL_IDS.forEach((id) => {
+        // Every guild member carries a base hand item of each kind (they can't be sold).
+        M.BASE_HAND_IDS.forEach((id) => {
           if (!ITEMS[id]) return;
           if (!inv.gear.some((g) => g.baseId === id)) inv.gear.push({ uid: `g${inv.nextUid++}`, baseId: id });
         });

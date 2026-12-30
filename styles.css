@@ -1032,6 +1032,11 @@ button.inv-cell:focus-visible { outline: 2px solid var(--moss); outline-offset: 
 .hand-cell .btn { flex-shrink: 0; }
 .btn-strike:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .node-btn:disabled { filter: grayscale(.45) brightness(.75); cursor: not-allowed; }
+.combat-blocked-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 11px; padding: 10px 11px; border-radius: 12px; background: rgba(122, 33, 33, 0.18); border: 1px solid rgba(255, 122, 113, 0.3); color: #ffb4a8; font-size: 0.72rem; line-height: 1.45; }
+.combat-blocked-note svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
+.combat-blocked-note strong { color: #ffcfc5; }
+.tier-card.is-locked { opacity: .62; }
+.inv-tip .tip-warn { font-size: 0.64rem; font-weight: 700; color: #ffb4a8; }
 
 .pack-section + .pack-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(168, 217, 119, 0.1); }
 .pack-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 8px; }

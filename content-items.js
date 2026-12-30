@@ -63,17 +63,22 @@
   EQUIP_SLOTS.forEach((id) => { SLOT_TYPE[id] = id.replace(/\d+$/, ''); });
 
   /* ------------------------------------------------------------
-     Hand tools — every trade needs the right tool in a hand slot
+     Hand items — tools (required by the trades) and weapons (set
+     your combat style). Everything is held in a hand slot; some
+     tools are two-handed and occupy both at once.
      ------------------------------------------------------------ */
   const TOOLS = [
-    { id: 'tool:pickaxe', kind: 'pickaxe', name: 'Pickaxe', icon: 'pickaxe', desc: 'A sturdy guild pickaxe. Keep it in a hand slot to break stone in the Gloamroot Cavern.' },
-    { id: 'tool:axe', kind: 'axe', name: 'Axe', icon: 'axe', desc: 'A sharp guild hatchet. Keep it in a hand slot to fell timber in the Whisperwood.' },
+    { id: 'tool:pickaxe', kind: 'pickaxe', name: 'Pickaxe', icon: 'pickaxe', twoHanded: true, desc: 'A sturdy two-handed guild pickaxe. It fills both hand slots and is required to break stone in the Gloamroot Cavern.' },
+    { id: 'tool:axe', kind: 'axe', name: 'Axe', icon: 'axe', twoHanded: true, desc: 'A heavy two-handed hatchet. It fills both hand slots and is required to fell timber in the Whisperwood.' },
     { id: 'tool:sack', kind: 'sack', name: 'Herb Sack', icon: 'sack', desc: 'A woven gathering sack. Carry it in a hand slot to harvest herbs in the Mosslight Glade.' },
-    { id: 'tool:bow', kind: 'bow', name: 'Longbow', icon: 'bow', desc: 'A yew longbow. Keep it in a hand slot to hunt along the Thornwood Trail.' },
-    { id: 'tool:spear', kind: 'spear', name: 'Hunting Spear', icon: 'spear', desc: 'A heavy throwing spear. Keep it in a hand slot as an alternative to the longbow when hunting.' },
+    { id: 'tool:bow', kind: 'bow', name: 'Longbow', icon: 'bow', twoHanded: true, desc: 'A two-handed yew longbow. It fills both hand slots and is required to hunt along the Thornwood Trail.' },
+    { id: 'tool:spear', kind: 'spear', name: 'Hunting Spear', icon: 'spear', twoHanded: true, desc: 'A long two-handed spear. It fills both hand slots and is required to hunt alongside the longbow.' },
     { id: 'tool:butcherknife', kind: 'butcherknife', name: 'Butcher Knife', icon: 'knife', desc: 'A broad-bladed knife. Keep it in a hand slot to break down game at the Cleaver’s Block.' },
     { id: 'tool:cookingknife', kind: 'cookingknife', name: 'Cooking Knife', icon: 'knife', desc: 'A fine kitchen knife. Keep it in a hand slot to prep meals over the hearthfire.' },
-    { id: 'tool:hammer', kind: 'hammer', name: 'Smithing Hammer', icon: 'hammer', desc: 'A weighted forging hammer. Keep it in a hand slot to work the Emberdeep Forge.' }
+    { id: 'tool:hammer', kind: 'hammer', name: 'Smithing Hammer', icon: 'hammer', desc: 'A weighted forging hammer. Keep it in a hand slot to work the Emberdeep Forge.' },
+    { id: 'tool:sword', kind: 'sword', name: 'Sword', icon: 'sword', weapon: 'swords', desc: 'A balanced guild sword. Wield it in a hand slot and your combat style becomes Swords.' },
+    { id: 'tool:dagger', kind: 'dagger', name: 'Dagger', icon: 'dagger', weapon: 'daggers', desc: 'A quick paired dagger. Wield it in a hand slot and your combat style becomes Daggers.' },
+    { id: 'tool:staff', kind: 'staff', name: 'Staff', icon: 'staff', weapon: 'staves', desc: 'A humming oak staff. Wield it in a hand slot and your combat style becomes Staves.' }
   ];
   const TOOL_KINDS = {
     mining: ['pickaxe'], woodcutting: ['axe'], foraging: ['sack'],
@@ -86,17 +91,19 @@
   TOOLS.forEach((t) => {
     ITEMS[t.id] = {
       id: t.id, name: t.name, slot: 'tool', kind: t.kind, icon: t.icon, tier: 1,
+      twoHanded: t.twoHanded === true, weapon: t.weapon || null,
       rarity: RARITY[1].name, stats: { atk: 0, def: 0, hp: 0, crit: 0, fortune: 0 },
       value: 0, desc: t.desc, unsellable: true
     };
   });
 
   const STYLES = {
+    unarmed: { id: 'unarmed', name: 'Unarmed', icon: 'hand', accent: '#c8d5b8', baseDmg: 3.2, perLevel: 0.85, critBonus: 0.05, critMult: 1.5, lifesteal: 0, tagline: 'Fists and grit. Always yours when both hands are empty.', verb: 'Punch' },
     swords: { id: 'swords', name: 'Swords', icon: 'sword', accent: '#cfe6a8', baseDmg: 6, perLevel: 1.1, critBonus: 0.02, critMult: 1.6, lifesteal: 0, tagline: 'Balanced steel. Reliable damage with a fair chance to crit.', verb: 'Slash' },
     daggers: { id: 'daggers', name: 'Daggers', icon: 'dagger', accent: '#f2c46d', baseDmg: 4.6, perLevel: 0.95, critBonus: 0.16, critMult: 1.9, lifesteal: 0, tagline: 'Quick and vicious. Lower base damage, far more critical strikes.', verb: 'Stab' },
     staves: { id: 'staves', name: 'Staves', icon: 'staff', accent: '#8fd8ff', baseDmg: 7.2, perLevel: 1.25, critBonus: 0.03, critMult: 1.6, lifesteal: 0.15, tagline: 'Wild magic. Heavy hits that siphon health back to you.', verb: 'Blast' }
   };
-  const STYLE_ORDER = ['swords', 'daggers', 'staves'];
+  const STYLE_ORDER = ['unarmed', 'swords', 'daggers', 'staves'];
 
   const FOES = [
     { id: 'slime', name: 'Moss Slime', req: 1, hp: 24, dmg: 4, xp: 16, gold: [3, 6], tier: 1, lootChance: 0.34, potionChance: 0.22, blurb: 'A wobbling blob of pondwater and bright green moss. Slow, squishy, and perfect first practice.' },
@@ -127,5 +134,6 @@
   M.foeById = (id) => FOE_BY_ID[id] || null;
   M.TOOL_KINDS = TOOL_KINDS;
   M.TOOL_REQ_LABEL = TOOL_REQ_LABEL;
-  M.BASE_TOOL_IDS = TOOLS.map((t) => t.id);
+  M.WEAPON_LABEL = { unarmed: 'empty hands', swords: 'a sword', daggers: 'a dagger', staves: 'a staff' };
+  M.BASE_HAND_IDS = TOOLS.map((t) => t.id);
 })();

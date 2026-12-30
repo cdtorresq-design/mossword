@@ -208,6 +208,23 @@
     }
     return null;
   }
+  /* What the hands say about combat: a weapon sets the style, a
+     guild tool blocks fighting, empty hands mean Unarmed. */
+  function equippedCombatStyle() {
+    const inv = state.inventory;
+    if (!inv || !inv.equipped) return { style: 'unarmed', blocked: false, item: null, slotId: null };
+    for (const slotId of ['handR', 'handL']) {
+      const uid = inv.equipped[slotId];
+      if (!uid) continue;
+      const owned = inv.gear.find((g) => g.uid === uid);
+      const item = owned && M.itemById(owned.baseId);
+      if (item && item.slot === 'tool') {
+        if (item.weapon) return { style: item.weapon, blocked: false, item, slotId };
+        return { style: null, blocked: true, item, slotId };
+      }
+    }
+    return { style: 'unarmed', blocked: false, item: null, slotId: null };
+  }
   function actionTitle(action) {
     if (!action) return '';
     if (action.type === 'gather') {
@@ -650,7 +667,7 @@
     $, $$, clamp, rand, randInt, pick, esc, later, clearFxTimers, formatDuration,
     saveNow, saveSoon, sfx, showToast,
     xpPct, bestUnlocked, nextTierFor, skillHaul, totalGoods, totalLevel, getInventory, unlockProgress,
-    equippedTool, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
+    equippedTool, equippedCombatStyle, ensureNodeHp, nodeKey, actionTitle, autoDrinkPotion,
     addXp, addCombatXp, performGatherTick, performCombatTick,
     beginAction, stopAction, processDue, applyOffline,
     ACTION_GERUND, ALL_FOUND, MAX_OFFLINE_TICKS

@@ -73,14 +73,17 @@
   function combatView() {
     const state = C.state;
     const combat = state.combat;
+    const hands = C.equippedCombatStyle();
+    const act = state.action;
+    const activeCombat = act && act.type === 'combat';
+    // Your weapon defines your style — auto-switch while not mid-fight.
+    if (!activeCombat && !hands.blocked && hands.style && STYLES[hands.style]) combat.style = hands.style;
     const stats = M.combatStats(state);
     const styleId = stats.styleId;
     const style = stats.style;
     const skill = combat.skills[styleId];
     const foe = FOE_BY_ID[combat.foe] || FOES[0];
     const rank = M.combatRank(state);
-    const act = state.action;
-    const activeCombat = act && act.type === 'combat';
     const same = activeCombat && act.style === styleId && act.foeId === foe.id;
     const otherActive = act && !same;
     const need = M.xpToNext(skill.level);
@@ -100,15 +103,16 @@
       const cur = styleId === id;
       const spct = C.xpPct(sk);
       const sub = sk.level >= MAX_LEVEL ? 'Peak reached' : `${fmt(sk.xp)} / ${fmt(M.xpToNext(sk.level))} XP`;
-      return `<button class="tier-card style-card ${cur ? 'is-selected' : ''}" type="button" data-action="select-style" data-style="${id}" aria-pressed="${cur}">
+      const needHint = cur ? '' : id === 'unarmed' ? 'Empty both hands' : `Equip ${M.WEAPON_LABEL[id] || 'the weapon'}`;
+      return `<div class="tier-card style-card ${cur ? 'is-selected' : ''} ${cur ? '' : 'is-locked'}">
         <span class="tier-icon style-icon" style="--style-accent:${st.accent}" aria-hidden="true">${icon(st.icon)}</span>
         <span class="tier-text">
           <strong>${st.name}</strong>
           <small>Level ${sk.level} · ${sub}</small>
           <span class="mini-progress" aria-hidden="true"><span style="width:${spct}%;background:${st.accent}"></span></span>
         </span>
-        ${cur ? `<span class="tier-state">${icon('check')}Active</span>` : ''}
-      </button>`;
+        ${cur ? `<span class="tier-state">${icon('check')}In hand</span>` : `<span class="tier-state">${icon('lock')}${needHint}</span>`}
+      </div>`;
     }).join('');
 
     const foeCards = FOES.map((f) => {
@@ -136,8 +140,8 @@
       <div class="skill-top">
         <button class="crumb" type="button" data-view="camp">${icon('arrowLeft')} Camp</button>
         <div class="skill-title">
-          <span class="skill-title-icon combat-title-icon" aria-hidden="true">${icon('swords')}</span>
-          <div><h1>Combat</h1><p>Swords, Daggers and Staves — three combat skills, one arena.</p></div>
+          <span class="skill-title-icon combat-title-icon" aria-hidden="true">${icon(style.icon)}</span>
+          <div><h1>Combat</h1><p>Your weapon sets your style — sword, dagger, staff or bare fists. Guild tools can't fight.</p></div>
         </div>
         <div class="skill-level-card combat-level-card">
           <div class="level-orb"><span>${style.name}</span><strong id="combat-style-level">${skill.level}</strong></div>
@@ -150,9 +154,10 @@
 
       <div class="skill-layout combat-layout" data-skill="combat" style="--accent:${style.accent}">
         <aside class="panel tier-panel combat-styles-panel" aria-label="Combat styles">
-          <div class="tier-panel-head"><h2>Combat skills</h2><span>3 styles</span></div>
+          <div class="tier-panel-head"><h2>Combat skills</h2><span>${STYLE_ORDER.length} styles</span></div>
           <div class="tier-list style-list">${styleCards}</div>
-          <div class="tier-tip">${icon('info')}<span>Each style levels on its own. Your highest style level sets your combat rank and unlocks tougher quarry.</span></div>
+          ${hands.blocked ? `<div class="combat-blocked-note">${icon('hand')}<span><strong>${hands.item.name} is in your hand.</strong> Guild tools can't train combat — empty your hands for Unarmed, or equip a sword, dagger or staff.</span></div>` : ''}
+          <div class="tier-tip">${icon('info')}<span>Your weapon defines your style: Sword → Swords, Dagger → Daggers, Staff → Staves. Empty hands train Unarmed. Guild tools never fight. Your highest style level sets your combat rank.</span></div>
         </aside>
 
         <section class="panel stage-panel combat-stage ${same ? 'is-idle-active' : ''}" aria-label="Combat arena">
@@ -206,8 +211,8 @@
               </div>
               <div class="progress is-thin">${same ? `<span data-clock="bar" style="width:0%;background:${style.accent}"></span>` : `<span style="width:0%"></span>`}</div>
             </div>
-            <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-combat" aria-pressed="${!!same}">
-              ${same ? icon('stop') : icon('swords')} <span>${toggleLabel}</span>
+            <button class="btn ${toggleClass} btn-strike" id="toggle-action-btn" type="button" data-action="toggle-combat" aria-pressed="${!!same}" ${hands.blocked && !same ? 'disabled aria-disabled="true"' : ''}>
+              ${same ? icon('stop') : icon(hands.blocked ? 'hand' : style.icon)} <span>${same ? toggleLabel : hands.blocked ? 'Hands full of tools' : toggleLabel}</span>
             </button>
             <p class="stage-hint">${same ? 'Fighting by itself — one exchange every ' + (Math.round((3000 + (foe.tier - 1) * 500) / 100) / 10) + 's against this quarry.' : 'Press fight and the arena runs itself — 3s against the first quarry, half a second more for every tier after.'} It keeps going while you visit other tabs, with up to 8 hours of offline progress. Potions in your belt slots are drunk automatically below 50% health.${otherActive ? ' Starting this fight will switch your current idle task.' : ''}</p>
           </div>
@@ -298,7 +303,7 @@
     const isTool = item.slot === 'tool';
     return `<button class="inv-cell" type="button" style="--rarity:${rarity.color}" data-tip-uid="${g.uid}" data-action="equip-gear" data-uid="${g.uid}" aria-label="Equip ${item.name} from storage">
       <span class="inv-cell-icon" aria-hidden="true">${icon(item.icon || gearIcon(item.slot))}</span>
-      ${isTool ? '' : `<span class="inv-cell-tag">T${item.tier}</span>`}
+      ${item.twoHanded ? '<span class="inv-cell-tag">2H</span>' : isTool ? '' : `<span class="inv-cell-tag">T${item.tier}</span>`}
     </button>`;
   }
 

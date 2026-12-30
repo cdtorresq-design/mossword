@@ -200,8 +200,8 @@
       <section class="panel arena-callout" aria-labelledby="arena-callout-title">
         <div class="arena-callout-copy">
           <span class="eyebrow"><span class="dot"></span>The Mosswing Arena</span>
-          <h2 id="arena-callout-title">Three combat skills. One arena.</h2>
-          <p>Swords hit hard and balanced, Daggers land critical strikes far more often, and Staves deal heavy damage while siphoning health back to you. Pick a quarry, let the fight tick on its own, and collect gold, XP, gear and potions.</p>
+          <h2 id="arena-callout-title">Four combat skills. One arena.</h2>
+          <p>Your weapon sets your style: wield a Sword for balanced steel, a Dagger for crits, a Staff for heavy siphoning magic — or fight Unarmed with empty hands. Guild tools can't fight. Pick a quarry, let the fight tick on its own, and collect gold, XP, gear and potions.</p>
           <div class="style-pills">${stylePills}</div>
           <div class="arena-actions">
             <button class="btn btn-primary" type="button" data-view="combat">${icon('swords')} Enter the arena</button>
@@ -481,7 +481,7 @@
               <div class="hand-cell-info">
                 <small>In your hand</small>
                 <strong>${tool ? tool.item.name : `No ${reqLabel} equipped`}</strong>
-                <span>${tool ? `Ready for ${def.name.toLowerCase()} — swap tools any time in your Inventory.` : `You need ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} equipped to ${verbLower}. Open your Inventory and equip one into a hand slot.`}</span>
+                <span>${tool ? `Ready for ${def.name.toLowerCase()}${tool.item.twoHanded ? ' · two-handed' : ''} — swap tools any time in your Inventory.` : `You need ${reqLabel.startsWith('a') ? 'an' : 'a'} ${reqLabel} equipped to ${verbLower}. Open your Inventory and equip one into a hand slot.`}</span>
               </div>
               <button class="btn btn-ghost btn-sm" type="button" data-view="inventory" aria-label="Open Inventory to equip a tool">Inventory ${icon('arrowRight')}</button>
             </div>

@@ -12,8 +12,18 @@
   const HOLD_MS = 430;
   const CRIT_CHANCE = 0.1;
 
-  // Five times the original curve: 300 XP at level 1, +175 per level after.
-  const xpToNext = (level) => (level >= MAX_LEVEL ? 0 : 300 + (level - 1) * 175);
+  // 20,000,000 XP from level 1 to 100. Per-level needs grow slowly and
+  // linearly (weighted by 2L-1): ~2,041 XP for level 2, ~402,000 for the
+  // final step into level 100. Rounding drift is absorbed by the last step,
+  // so the grand total is exactly 20,000,000.
+  const XP_TABLE = (() => {
+    const t = [];
+    let sum = 0;
+    for (let L = 1; L <= 99; L++) { const v = Math.round(20000000 * (2 * L - 1) / 9801); t.push(v); sum += v; }
+    t[98] += 20000000 - sum;
+    return t;
+  })();
+  const xpToNext = (level) => (level >= MAX_LEVEL ? 0 : XP_TABLE[level - 1] || XP_TABLE[0]);
   const toolCost = (toolLevel) => (toolLevel >= TOOL_MAX ? null : TOOL_COSTS[toolLevel]);
   const strikeXp = (tier, tool) => Math.round(tier.xp * (1 + TOOL_XP_BONUS * tool));
   const breakXp = (tier) => Math.round(tier.xp * 2.5);
